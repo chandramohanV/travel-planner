@@ -23,14 +23,14 @@ const keepTrip = () => undefined;
 
 function GuestTrip({ identity, state, load, replaceTrip, saveView }: GuestTripProps) {
   const { view, fromPhone, isUnreachable, loads } = state;
-  const { pending, tickError, setDone, send } = useTicks(identity.device, replaceTrip);
+  const { pending, waitingCount, tickError, setDone, send } = useTicks(identity.device, replaceTrip);
   const isOnline = useIsOnline();
   const isSavedOnPhone = useSavedCopy(view, fromPhone, saveView);
   const trips = useMemo(() => overlayTicks([view.trip], pending), [view.trip, pending]);
   const isPastClosing = useNow().getTime() >= Date.parse(view.closesAt);
 
   useReconnect(send, load, true);
-  useRetry(send, pending.length > 0);
+  useRetry(send, waitingCount > 0);
   useEffect(() => void send(), [loads, send]);
   // The server decides whether the link is closed, so it is asked as soon as the time has passed.
   useEffect(() => {
@@ -47,7 +47,7 @@ function GuestTrip({ identity, state, load, replaceTrip, saveView }: GuestTripPr
     replaceTrip,
     removeTrip: keepTrip,
     setDone: (tripId, instructionId, done) => void setDone(tripId, instructionId, done),
-    unsentTicks: pending.length,
+    unsentTicks: waitingCount,
     isOffline,
     isSavedOnPhone,
   };

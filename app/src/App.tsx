@@ -40,7 +40,7 @@ function LoadProblem({ error, onRetry }: { error: ApiError; onRetry: () => void 
 
 export function App() {
   const { session, load, replaceTrip, removeTrip, endSession } = useSession();
-  const { pending, tickError, setDone, send, forget } = useTicks(ownerDevice, replaceTrip);
+  const { pending, waitingCount, tickError, setDone, send, forget } = useTicks(ownerDevice, replaceTrip);
   const current = session.status === 'signedIn' ? session : null;
   const isOnline = useIsOnline();
   const isSavedOnPhone = useSavedCopy(current?.trips ?? null, current?.fromPhone ?? null, saveTrips);
@@ -49,7 +49,7 @@ export function App() {
 
   // The trips are asked for again on return to the app, so that what guests added shows up.
   useReconnect(send, load, current !== null);
-  useRetry(send, current !== null && !current.isExpired && pending.length > 0);
+  useRetry(send, current !== null && !current.isExpired && waitingCount > 0);
   useEffect(() => {
     if (loads !== undefined) void send();
   }, [loads, send]);
@@ -85,7 +85,7 @@ export function App() {
     removeTrip,
     signOut,
     setDone: (tripId, instructionId, done) => void setDone(tripId, instructionId, done),
-    unsentTicks: pending.length,
+    unsentTicks: waitingCount,
     isOffline: !isOnline || isUnreachable,
     isSavedOnPhone,
   };
