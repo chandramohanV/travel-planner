@@ -9,10 +9,11 @@ import { useTrips } from '../state/trips';
 import { Icon } from './Icon';
 import { thenLine, todayTitle } from './todayWords';
 
+/** Keeps its space while the trip is still being saved, so that nothing moves under a finger when it appears. */
 export function SavedNote() {
-  if (!useTrips().isSavedOnPhone) return null;
+  const { isSavedOnPhone } = useTrips();
   return (
-    <p className="side-note quiet">
+    <p className={`side-note quiet${isSavedOnPhone ? '' : ' side-note--waiting'}`}>
       <Icon name="phoneSaved" size={20} />
       <span>Saved on this phone, works without signal</span>
     </p>
