@@ -1,5 +1,7 @@
 // Calendar arithmetic for trips. Dates are YYYY-MM-DD and local times are YYYY-MM-DDTHH:mm, without a zone.
 const MS_PER_DAY = 86_400_000;
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2200;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const LOCAL_DATE_TIME_PATTERN = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -7,6 +9,8 @@ export type StopDates = { arrival: string; departure: string };
 
 export function isDate(value: string): boolean {
   if (!DATE_PATTERN.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  if (year < MIN_YEAR || year > MAX_YEAR) return false;
   const time = Date.parse(`${value}T00:00:00Z`);
   // Date.parse accepts 31 February in some engines and rolls it over, so compare the round trip.
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
