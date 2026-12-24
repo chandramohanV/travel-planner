@@ -9,7 +9,7 @@ Finish one phase before starting the next. Tick a line only after checking it.
 - [x] Google Maps links in the design
 - [x] The filled-in trip page after each phase
 - [x] Spec, phases, design values and decisions written down
-- [ ] Questions under "Confirm before phase 1" in `decisions.md` answered
+- [x] Questions to confirm before phase 1 decided, see "Decided while building" in `decisions.md`
 
 ## Phase 1: core planner
 
@@ -19,13 +19,13 @@ Finish one phase before starting the next. Tick a line only after checking it.
 
 **Done when:**
 
-- [ ] A one-stop trip and a four-stop trip can both be entered on a phone and are still there after a reload
-- [ ] The same trips appear on a second device after signing in
-- [ ] Someone who is not signed in gets no trip data from the server
-- [ ] Adding a second stop to a one-stop trip keeps every instruction
-- [ ] Moving a stop or changing its nights updates all later dates, including across a month end
-- [ ] A Google Maps link opens the right place, and a link to another site is refused with a clear message
-- [ ] The export holds every trip, stop, transport and instruction
+- [x] A one-stop trip and a four-stop trip can both be entered on a phone and are still there after a reload
+- [x] The same trips appear on a second device after signing in
+- [x] Someone who is not signed in gets no trip data from the server
+- [x] Adding a second stop to a one-stop trip keeps every instruction
+- [x] Moving a stop or changing its nights updates all later dates, including across a month end
+- [x] A Google Maps link opens the right place, and a link to another site is refused with a clear message
+- [x] The export holds every trip, stop, transport and instruction
 
 ## Phase 2: on the road
 

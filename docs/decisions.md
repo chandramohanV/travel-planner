@@ -22,17 +22,21 @@ These were proposed, and the owner said to go ahead without objecting. Say so if
 | Shared links close at midnight on the last day | Matches "once the trip is completed" |
 | Guests need no sign-in | Easiest for guests. A forwarded link works for anyone until it closes. |
 
-## Confirm before phase 1
+## Decided while building
 
-| Question | Suggestion |
+The owner asked for all phases to be built without stopping, with questions at the end. These choices were made to allow that. Say so if one is wrong.
+
+| Decision | Why |
 |---|---|
-| Which stack? | React, TypeScript and Vite for the app. Cloudflare Workers for the server and Cloudflare D1 for the database. |
-| How does the owner sign in? | A code sent to the owner's email address, with only that address allowed. Check which sign-in service does this at no cost, and that shared links can bypass it in phase 3. |
-| What is the app called? | "Travel planner" until there is a name |
+| React, TypeScript and Vite. Cloudflare Workers for the server and Cloudflare D1 for the database. | The suggestion made in phase 0 |
+| The owner signs in with one long passcode, kept as a Cloudflare secret | A code by email needs a mail domain, which is not set up. Changing the passcode signs out every device. |
+| The app is called "Travel planner" | Until there is a name |
+| Each phase is one pull request, merged and put live before the next one starts | Asked for by the owner |
+| Place names are looked up at Open-Meteo, to find the time zone | Free and without a key. Only the typed place name is sent, by the server. |
 
 ### Why Cloudflare
 
-Checked on 24 December 2026. Check again before phase 1.
+Checked on 24 December 2026.
 
 - Workers free plan: 100,000 requests a day. Requests for the app's own static files are free and unlimited. ([limits](https://developers.cloudflare.com/workers/platform/limits/), [pricing](https://developers.cloudflare.com/workers/platform/pricing/))
 - D1 free plan: 5 million rows read and 100,000 rows written a day, 5 GB of storage. Over the daily limit, queries fail until midnight UTC. ([pricing](https://developers.cloudflare.com/d1/platform/pricing/))

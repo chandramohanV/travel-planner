@@ -1,0 +1,56 @@
+// Shared setup: a signed-in page and trips created through the API, so tests stay independent.
+import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
+import type { NewStop, NewTrip, Trip } from '../shared/trip';
+
+export const PASSCODE = 'local-development-passcode';
+
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    await signIn(page.request);
+    await page.route('**/api/places?*', (route) => route.fulfill({ json: { places: [] } }));
+    await use(page);
+  },
+});
+
+export { expect };
+
+export async function signIn(request: APIRequestContext): Promise<void> {
+  const response = await request.post('/api/session', { data: { passcode: PASSCODE } });
+  expect(response.status()).toBe(204);
+}
+
+export const unique = (name: string) => `${name} ${Math.random().toString(36).slice(2, 7)}`;
+
+export function stop(name: string, nights = 2): NewStop {
+  return { name, nights, timeZone: 'Europe/Rome' };
+}
+
+async function send(request: APIRequestContext, method: 'post' | 'put', path: string, data: unknown) {
+  const response = await request[method](path, { data });
+  expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBeTruthy();
+  return (await response.json()) as Trip;
+}
+
+export function createTrip(page: Page, trip: NewTrip): Promise<Trip> {
+  return send(page.request, 'post', '/api/trips', trip);
+}
+
+export function addInstruction(page: Page, trip: Trip, stopIndex: number, data: object): Promise<Trip> {
+  const stopId = trip.stops[stopIndex]?.id;
+  return send(page.request, 'post', `/api/trips/${trip.id}/stops/${stopId}/instructions`, data);
+}
+
+export function addTransport(
+  page: Page,
+  trip: Trip,
+  from: number,
+  departsAt: string | null,
+  note = 'Seat 12',
+): Promise<Trip> {
+  const path = `/api/trips/${trip.id}/transports/${trip.stops[from]?.id}/${trip.stops[from + 1]?.id}`;
+  const transport = { mode: 'train', departsAt, booked: true, note, ticketUrl: null };
+  return send(page.request, 'put', path, transport);
+}
+
+/** The boards of the route, in the order shown. */
+export const routeNames = (page: Page) => page.getByRole('main').locator('.board__name');

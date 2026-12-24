@@ -2,7 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { formatDateTime, formatRange, plural } from '../shared/format';
 import type { Instruction, Trip } from '../shared/trip';
-import { fitsRoute, groupByMoment, groupTrips, moveItem, stopLosses, timeUntil } from '../shared/tripView';
+import {
+  fitsRoute,
+  groupByMoment,
+  groupTrips,
+  moveItem,
+  withTrip,
+  stopLosses,
+  timeUntil,
+} from '../shared/tripView';
 
 const instruction = (id: string, position: number, at: string | null = null): Instruction => ({
   id,
@@ -132,5 +140,20 @@ describe('stop order and losses', () => {
   it('counts what a deleted stop takes with it', () => {
     const withBooking = { ...trip('t', '2027-04-10'), transports: [transport('a', 'b', null)] };
     expect(stopLosses(withBooking, 'b')).toEqual({ instructions: 0, transports: 1 });
+  });
+});
+
+describe('withTrip', () => {
+  const held = { ...trip('t', '2027-04-10'), name: 'held', updatedAt: '2027-01-01T10:00:00.500Z' };
+  const answer = (updatedAt: string) => ({ ...held, name: 'answer', updatedAt });
+
+  it('ignores an answer older than the trip already shown', () => {
+    expect(withTrip([held], answer('2027-01-01T10:00:00.499Z'))).toEqual([held]);
+  });
+
+  it('takes a newer answer and keeps the trips ordered by start date', () => {
+    const earlier = trip('earlier', '2027-03-01');
+    const result = withTrip([held, earlier], answer('2027-01-01T10:00:00.501Z'));
+    expect(result.map((t) => t.name)).toEqual(['earlier', 'answer']);
   });
 });

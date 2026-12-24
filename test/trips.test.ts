@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MAX_STOPS, type Trip } from '../shared/trip';
 import { findTrip } from '../worker/db/trips';
-import { errorOf, readJson, resetDatabase, signedInClient, stopInput, testEnv } from './api';
+import { call, errorOf, readJson, resetDatabase, signIn, signedInClient, stopInput, testEnv } from './api';
 
 let api: Awaited<ReturnType<typeof signedInClient>>;
 beforeEach(async () => {
@@ -244,5 +244,32 @@ describe('ids from another trip', () => {
       expect(error, `${method} ${path}`).toMatchObject({ status: 404, code: 'not_found' });
     }
     expect(await api.trip('GET', other.base)).toEqual(withNote);
+  });
+});
+
+describe('updatedAt', () => {
+  it('moves forward on every write, even within one millisecond', async () => {
+    const cookie = await signIn();
+    const dependencies = { now: () => new Date('2027-01-01T10:00:00.000Z') };
+    const write = async (method: string, path: string, body: unknown) =>
+      readJson<Trip>(await call(method, path, { cookie, body, dependencies }));
+    const trip = await write('POST', '/api/trips', { startDate: '2027-05-01', stops: [stopInput('Rome')] });
+    const base = `/api/trips/${trip.id}`;
+    const stopped = await write('POST', `${base}/stops`, stopInput('Florence'));
+    const noted = await write('POST', `${base}/stops/${trip.stops[0]?.id}/instructions`, { text: 'Keys' });
+    const moved = await write('PUT', `${base}/transports/${trip.stops[0]?.id}/${stopped.stops[1]?.id}`, {
+      mode: 'train',
+      departsAt: null,
+      booked: false,
+      note: null,
+      ticketUrl: null,
+    });
+    const times = [trip, stopped, noted, moved].map((t) => t.updatedAt);
+    expect(times).toEqual([
+      '2027-01-01T10:00:00.000Z',
+      '2027-01-01T10:00:00.001Z',
+      '2027-01-01T10:00:00.002Z',
+      '2027-01-01T10:00:00.003Z',
+    ]);
   });
 });

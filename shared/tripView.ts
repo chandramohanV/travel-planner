@@ -63,6 +63,15 @@ export function fitsRoute(trip: Trip, transport: Transport): boolean {
   return !transport.departsAt || transport.departsAt.startsWith(`${departure}T`);
 }
 
+/** The list with this trip in it, by start date. An answer that arrives late never undoes a newer one. */
+export function withTrip(trips: readonly Trip[], trip: Trip): Trip[] {
+  const held = trips.find((other) => other.id === trip.id);
+  if (held && held.updatedAt > trip.updatedAt) return [...trips];
+  return [...trips.filter((other) => other.id !== trip.id), trip].sort((a, b) =>
+    a.startDate.localeCompare(b.startDate),
+  );
+}
+
 export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
   const next = [...items];
   const moved = next.splice(from, 1);

@@ -101,7 +101,13 @@ export async function writeToTrip(
   now: Date,
   statements: D1PreparedStatement[],
 ): Promise<void> {
-  const touch = db.prepare('UPDATE trips SET updated_at = ? WHERE id = ?').bind(now.toISOString(), tripId);
+  // Always later than before, even for writes in the same millisecond: the app drops older answers by it.
+  const touch = db
+    .prepare(
+      `UPDATE trips SET updated_at = max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
+       WHERE id = ?`,
+    )
+    .bind(now.toISOString(), tripId);
   await db.batch([...statements, touch]);
 }
 

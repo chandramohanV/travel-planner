@@ -1,6 +1,8 @@
 // The stops of a trip: add, change, delete and reorder.
 import { Hono } from 'hono';
+import { plural } from '../../shared/format';
 import { MAX_STOPS, newStopSchema, stopChangesSchema, stopOrderSchema, type Trip } from '../../shared/trip';
+import { stopLosses } from '../../shared/tripView';
 import { accessTrip, stopOf } from '../access';
 import { STOP_COLUMNS } from '../db/rows';
 import { updateRow } from '../db/statements';
@@ -17,11 +19,15 @@ function checkStopCanBeDeleted(trip: Trip, stopId: string, isConfirmed: boolean)
   if (trip.stops.length === 1) {
     throw new ApiError('invalid', LAST_STOP);
   }
-  const hasTransport = trip.transports.some((t) => t.fromStopId === stopId || t.toStopId === stopId);
-  if (!isConfirmed && (stop.instructions.length > 0 || hasTransport)) {
+  const { instructions, transports } = stopLosses(trip, stopId);
+  if (!isConfirmed && instructions + transports > 0) {
+    const lost = [
+      instructions > 0 && plural(instructions, 'instruction'),
+      transports > 0 && plural(transports, 'transport booking'),
+    ].filter(Boolean);
     throw new ApiError(
       'needs_confirmation',
-      `${stop.name} has instructions or transport that will be deleted with it.`,
+      `Deleting ${stop.name} also deletes ${lost.join(' and ')}. You cannot undo this.`,
     );
   }
 }

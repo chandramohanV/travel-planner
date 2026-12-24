@@ -1,0 +1,54 @@
+// The line icons of the design. Always decorative: the words next to them carry the meaning.
+const SHAPES = {
+  back: <path d="M15 5l-7 7 7 7" />,
+  trips: (
+    <>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M9 7V4h6v3" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  handle: <path d="M8 7h8M8 12h8M8 17h8" />,
+  bed: <path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6" />,
+  pin: (
+    <>
+      <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </>
+  ),
+  check: <path d="M5 13l4 4L19 7" />,
+  alert: <path d="M12 4l9 16H3zM12 10v4M12 17v.5" />,
+  train: (
+    <>
+      <rect x="6" y="3" width="12" height="14" rx="3" />
+      <path d="M6 11h12M9 21l2-4M15 21l-2-4" />
+    </>
+  ),
+  plane: <path d="M12 3v18M12 9l9 5M12 9l-9 5M9 21h6" />,
+  car: <path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v3M17 16v3" />,
+  bus: <path d="M5 4h14v13H5zM5 11h14M8 17v3M16 17v3" />,
+  boat: <path d="M4 14h16l-3 5H7zM12 3v11M12 4l6 8h-6" />,
+  other: <path d="M5 12h14M14 7l5 5-5 5" />,
+};
+
+export type IconName = keyof typeof SHAPES;
+
+export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      className="icon"
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {SHAPES[name]}
+    </svg>
+  );
+}
