@@ -1,0 +1,97 @@
+// Maps addresses to screens. An id that matches nothing shows "Not found".
+import type { ReactNode } from 'react';
+import { Route, Routes, useLocation, useParams } from 'react-router';
+import type { Stop, Trip } from '../../shared/trip';
+import { AddStopScreen } from './screens/AddStopScreen';
+import { EditStopScreen } from './screens/EditStopScreen';
+import { EditTripScreen } from './screens/EditTripScreen';
+import { InstructionScreen } from './screens/InstructionScreen';
+import { NewTripScreen } from './screens/NewTripScreen';
+import { NotFound } from './screens/NotFound';
+import { StopScreen } from './screens/StopScreen';
+import { TransportScreen } from './screens/TransportScreen';
+import { TripScreen } from './screens/TripScreen';
+import { TripsScreen } from './screens/TripsScreen';
+import { useTrips } from './state/trips';
+
+function WithTrip({ children }: { children: (trip: Trip) => ReactNode }) {
+  const { tripId } = useParams();
+  const trip = useTrips().trips.find((t) => t.id === tripId);
+  return trip ? children(trip) : <NotFound />;
+}
+
+function WithStop({ children }: { children: (trip: Trip, stop: Stop) => ReactNode }) {
+  const { stopId } = useParams();
+  return (
+    <WithTrip>
+      {(trip) => {
+        const stop = trip.stops.find((s) => s.id === stopId);
+        return stop ? children(trip, stop) : <NotFound />;
+      }}
+    </WithTrip>
+  );
+}
+
+function EditInstruction() {
+  const { instructionId } = useParams();
+  return (
+    <WithStop>
+      {(trip, stop) => {
+        const instruction = stop.instructions.find((i) => i.id === instructionId);
+        return instruction ? (
+          <InstructionScreen trip={trip} stop={stop} instruction={instruction} />
+        ) : (
+          <NotFound />
+        );
+      }}
+    </WithStop>
+  );
+}
+
+function Transport() {
+  const { fromStopId, toStopId } = useParams();
+  return (
+    <WithTrip>
+      {(trip) => {
+        const from = trip.stops.find((s) => s.id === fromStopId);
+        const to = trip.stops.find((s) => s.id === toStopId);
+        return from && to ? <TransportScreen trip={trip} from={from} to={to} /> : <NotFound />;
+      }}
+    </WithTrip>
+  );
+}
+
+export function TripRoutes() {
+  const { pathname } = useLocation();
+  // Keyed by address, so every screen starts fresh and takes focus.
+  return (
+    <Routes key={pathname}>
+      <Route path="/" element={<TripsScreen />} />
+      <Route path="/new" element={<NewTripScreen />} />
+      <Route path="/trips/:tripId" element={<WithTrip>{(trip) => <TripScreen trip={trip} />}</WithTrip>} />
+      <Route
+        path="/trips/:tripId/edit"
+        element={<WithTrip>{(trip) => <EditTripScreen trip={trip} />}</WithTrip>}
+      />
+      <Route
+        path="/trips/:tripId/add-stop"
+        element={<WithTrip>{(trip) => <AddStopScreen trip={trip} />}</WithTrip>}
+      />
+      <Route
+        path="/trips/:tripId/stops/:stopId"
+        element={<WithStop>{(trip, stop) => <StopScreen trip={trip} stop={stop} />}</WithStop>}
+      />
+      <Route
+        path="/trips/:tripId/stops/:stopId/edit"
+        element={<WithStop>{(trip, stop) => <EditStopScreen trip={trip} stop={stop} />}</WithStop>}
+      />
+      <Route
+        path="/trips/:tripId/stops/:stopId/instructions/new"
+        element={<WithStop>{(trip, stop) => <InstructionScreen trip={trip} stop={stop} />}</WithStop>}
+      />
+      <Route path="/trips/:tripId/stops/:stopId/instructions/:instructionId" element={<EditInstruction />} />
+      <Route path="/trips/:tripId/transport/:fromStopId/:toStopId" element={<Transport />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}

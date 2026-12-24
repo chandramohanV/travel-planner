@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local development. Use at least 16 characters. Production: wrangler secret put OWNER_PASSCODE
+OWNER_PASSCODE=replace-with-a-long-random-passcode

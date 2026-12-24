@@ -2,7 +2,7 @@
 
 A phone-first web app for planning trips. A trip has one or more destinations, and each destination holds the instructions you need there.
 
-**Status:** phase 0 (design) is in this repository. There is no app code yet. Phase 1 comes next.
+**Status:** phase 1, the core planner, is built. Phase 2 comes next. `docs/phases.md` shows what each phase holds.
 
 ## See the design
 
@@ -16,24 +16,29 @@ The prototype shows how the app should look and behave. It does not save anythin
 |---|---|
 | `docs/spec.md` | What the app does, the rules it follows and the data it keeps |
 | `docs/phases.md` | The phases, what is in each one and how to tell it is done |
+| `docs/architecture.md` | How the code is organised, the API and its rules |
 | `docs/design.md` | Colours, type, components, and which screen belongs to which phase |
 | `docs/decisions.md` | What is decided, and what still needs an answer |
 | `CLAUDE.md` | Instructions Claude Code reads by itself when you open this folder |
 
-## Put it in Git
+## Run it on your computer
+
+Needs Node.js 22 or newer.
 
 ```bash
-git init -b main
-git add .
-git commit -m "Phase 0: design, spec and phases"
-git remote add origin <your repository URL>
-git push -u origin main
+npm ci
+cp .dev.vars.example .dev.vars   # then choose a local passcode in it, 16 characters or more
+npm run db:local
+npm run dev
 ```
 
-A private repository is the safer choice.
+Checks: `npm run typecheck`, `npm run lint`, `npm test` and `npm run test:e2e`.
 
-## Start phase 1
+## Put it live
 
-Open the folder in Visual Studio Code, start Claude Code and paste:
+```bash
+npx wrangler secret put OWNER_PASSCODE   # once, and again to change it
+npm run deploy
+```
 
-> Read CLAUDE.md and everything in docs. Then open the "Confirm before phase 1" list in docs/decisions.md and ask me those questions. After that, write a plan for phase 1 only and wait for my approval before you write any code.
+`npm run deploy` builds the app, updates the database and publishes to Cloudflare.

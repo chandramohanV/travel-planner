@@ -1,0 +1,95 @@
+// One stop: its board, place to stay and instructions. A one-stop trip shows only this.
+import { Link, NavLink } from 'react-router';
+import { scheduleStops } from '../../../shared/dates';
+import { formatRange, plural } from '../../../shared/format';
+import type { Stop, Trip } from '../../../shared/trip';
+import { tripTiming } from '../../../shared/tripView';
+import { ActionBar } from '../components/BottomBar';
+import { DestinationBoard } from '../components/DestinationBoard';
+import { Icon } from '../components/Icon';
+import { InstructionList } from '../components/InstructionList';
+import { MapButton } from '../components/MapButton';
+import { BackLink, Page } from '../components/Page';
+
+function StopHeader({ trip, stop }: { trip: Trip; stop: Stop }) {
+  const isFinished = tripTiming(trip, new Date()) === 'finished';
+  const isOneStop = trip.stops.length === 1;
+  const editStop = `/trips/${trip.id}/stops/${stop.id}/edit`;
+
+  return (
+    <>
+      {isOneStop && !isFinished ? (
+        <BackLink to="/" label="Trips" />
+      ) : (
+        <BackLink to={`/trips/${trip.id}`} label={trip.name} />
+      )}
+      <div className="header-actions">
+        {isOneStop && (
+          <Link className="header-link" to={`/trips/${trip.id}/add-stop`}>
+            Add a stop
+          </Link>
+        )}
+        <Link className="header-link" to={editStop}>
+          {isOneStop ? 'Edit' : 'Edit stop'}
+        </Link>
+      </div>
+    </>
+  );
+}
+
+function StopTabs({ trip }: { trip: Trip }) {
+  return (
+    <nav className="tabs" aria-label="Stops">
+      {trip.stops.map((stop) => (
+        <NavLink key={stop.id} className="tabs__tab" to={`/trips/${trip.id}/stops/${stop.id}`} replace>
+          {stop.name}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+function StayRow({ stop }: { stop: Stop }) {
+  const { stayName, stayNote, stayMapUrl } = stop;
+  if (!stayName && !stayNote && !stayMapUrl) return null;
+  const name = stayName || 'Place to stay';
+  return (
+    <div className="stay">
+      <Icon name="bed" />
+      <div className="stay__text">
+        <p className="row__title">{name}</p>
+        {stayNote && <p className="row__note">{stayNote}</p>}
+      </div>
+      <MapButton url={stayMapUrl} place={name} />
+    </div>
+  );
+}
+
+export function StopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
+  const isOneStop = trip.stops.length === 1;
+  const dates = scheduleStops(trip.startDate, trip.stops)[trip.stops.findIndex((s) => s.id === stop.id)];
+  const detail = dates
+    ? `${formatRange(dates.arrival, dates.departure, { weekday: true })}, ${plural(stop.nights, 'night')}`
+    : '';
+  const basePath = `/trips/${trip.id}/stops/${stop.id}`;
+
+  return (
+    <Page
+      title={isOneStop ? stop.name : `${stop.name}, ${trip.name}`}
+      header={<StopHeader trip={trip} stop={stop} />}
+      footer={
+        <ActionBar>
+          <Link className="button" to={`${basePath}/instructions/new`}>
+            <Icon name="plus" size={20} />
+            <span>Add instruction</span>
+          </Link>
+        </ActionBar>
+      }
+    >
+      {!isOneStop && <StopTabs trip={trip} />}
+      <DestinationBoard name={stop.name} detail={detail} size={isOneStop ? 'only' : 'page'} heading="h1" />
+      <StayRow stop={stop} />
+      <InstructionList instructions={stop.instructions} basePath={basePath} />
+    </Page>
+  );
+}

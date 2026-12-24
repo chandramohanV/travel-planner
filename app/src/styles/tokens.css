@@ -1,0 +1,30 @@
+/* The values of docs/design.md. */
+:root {
+  --board-yellow: #f7c600;
+  --ink: #1b1d22;
+  --action-blue: #1b4b8f;
+  --action-blue-dark: #123462;
+  --alert-red: #a8261c;
+  --grey-text: #565c66;
+  --field-border: #7c848f;
+  --line: #d3d9de;
+  --ground: #f1f4f6;
+  --white: #fff;
+
+  --font-body: 'Barlow', Arial, sans-serif;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --size-destination-only: 72px;
+  --size-destination-page: 64px;
+  --size-destination-route: 38px;
+  --size-title: 40px;
+  --size-section: 18px;
+  --size-body: 17px;
+  --size-second: 15px;
+
+  --radius-board: 6px;
+  --radius-control: 10px;
+  --touch: 44px;
+  --control-height: 52px;
+  --page-width: 640px;
+  --gutter: 20px;
+}
