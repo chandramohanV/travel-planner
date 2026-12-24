@@ -33,7 +33,8 @@ type InstructionScreenProps = { trip: Trip; stop: Stop; instruction?: Instructio
 
 export function InstructionScreen({ trip, stop, instruction }: InstructionScreenProps) {
   const navigate = useScreenNavigate();
-  const { replaceTrip } = useTrips();
+  const { access, replaceTrip } = useTrips();
+  const mayDelete = access === 'owner' || instruction?.isMine === true;
   const [values, setValues] = useState(() => initialValues(instruction));
   const [errors, setErrors] = useState<{ text?: string; at?: string; mapUrl?: string }>({});
   const atInput = useRef<HTMLInputElement>(null);
@@ -145,9 +146,9 @@ export function InstructionScreen({ trip, stop, instruction }: InstructionScreen
         </label>
         <Field label="Detail (optional)">
           {(props) => (
-            <input
+            <textarea
               {...props}
-              type="text"
+              rows={2}
               maxLength={2000}
               value={values.detail}
               onChange={(event) => set('detail', event.target.value)}
@@ -166,7 +167,7 @@ export function InstructionScreen({ trip, stop, instruction }: InstructionScreen
           )}
         </Field>
       </form>
-      {instruction && (
+      {instruction && mayDelete && (
         <DeleteButton
           label="Delete instruction"
           title="Delete this instruction?"

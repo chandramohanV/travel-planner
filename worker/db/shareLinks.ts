@@ -1,5 +1,6 @@
 // Guest links: stored by the hash of their token, stopped by the owner, closed when the trip ends.
 import type { D1Database } from '@cloudflare/workers-types/index';
+import { TRIP_ENDED_MESSAGE } from '../../shared/guestLink';
 import { closesAt, type NewShareLink, type ShareLink, type ShareStatus } from '../../shared/share';
 import type { Trip } from '../../shared/trip';
 import { ApiError } from '../errors';
@@ -27,10 +28,7 @@ function toShareLink(record: LinkRecord): ShareLink {
 
 /** What a guest is told. A stopped, unknown or deleted link gives the same neutral answer. */
 export function linkClosed(reason: 'ended' | 'gone'): ApiError {
-  return new ApiError(
-    'link_closed',
-    reason === 'ended' ? 'This trip has ended.' : 'This link no longer works.',
-  );
+  return new ApiError('link_closed', reason === 'ended' ? TRIP_ENDED_MESSAGE : 'This link no longer works.');
 }
 
 export function linkClosedFor(record: LinkRecord | null): ApiError {

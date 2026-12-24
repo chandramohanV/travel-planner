@@ -29,6 +29,25 @@ const SHAPES = {
   car: <path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v3M17 16v3" />,
   bus: <path d="M5 4h14v13H5zM5 11h14M8 17v3M16 17v3" />,
   boat: <path d="M4 14h16l-3 5H7zM12 3v11M12 4l6 8h-6" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  flag: <path d="M6 21V4h12l-3 4 3 4H6" />,
+  phoneSaved: (
+    <>
+      <rect x="7" y="2" width="10" height="20" rx="2" />
+      <path d="M10 13l1.5 1.5L14.5 11" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </>
+  ),
   other: <path d="M5 12h14M14 7l5 5-5 5" />,
 };
 

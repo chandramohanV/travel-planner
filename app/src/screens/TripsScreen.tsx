@@ -5,10 +5,12 @@ import { formatMonth, formatRange, plural } from '../../../shared/format';
 import { lastDay } from '../../../shared/dates';
 import type { Trip } from '../../../shared/trip';
 import { groupTrips, timeUntil } from '../../../shared/tripView';
+import { stillToDo } from '../../../shared/onTheRoad';
 import { exportUrl } from '../api/endpoints';
 import { BottomBar } from '../components/BottomBar';
 import { DestinationBoard } from '../components/DestinationBoard';
 import { Page, PageTitle } from '../components/Page';
+import { SignOutButton } from '../components/SignOutButton';
 import { useTrips } from '../state/trips';
 
 function totalNights(trip: Trip): number {
@@ -34,6 +36,12 @@ function FeaturedTrip({ trip }: { trip: Trip }) {
       />
     </Link>
   );
+}
+
+function ToDoNote({ trip }: { trip: Trip }) {
+  const count = stillToDo(trip);
+  if (count === 0) return null;
+  return <p className="quiet">{plural(count, 'thing')} still to do before you go</p>;
 }
 
 function TripCard({ trip }: { trip: Trip }) {
@@ -65,7 +73,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function TripsScreen() {
-  const { trips, signOut } = useTrips();
+  const { trips, isOffline } = useTrips();
   const now = new Date();
   const { current, next, later, past } = groupTrips(trips, now);
 
@@ -90,6 +98,7 @@ export function TripsScreen() {
       {next && (
         <Group title={`Next, ${timeUntil(next.startDate, now, next.stops[0]?.timeZone)}`}>
           <FeaturedTrip trip={next} />
+          <ToDoNote trip={next} />
         </Group>
       )}
       {later.length > 0 && (
@@ -115,16 +124,19 @@ export function TripsScreen() {
       )}
       <Group title="Your data">
         <div className="account">
-          <a className="text-link" href={exportUrl('text')} download>
-            Export as text
-          </a>
-          <a className="text-link" href={exportUrl('json')} download>
-            Export as JSON
-          </a>
-          <button type="button" className="text-link" onClick={() => void signOut()}>
-            Sign out
-          </button>
+          {!isOffline && (
+            <>
+              <a className="text-link" href={exportUrl('text')} download>
+                Export as text
+              </a>
+              <a className="text-link" href={exportUrl('json')} download>
+                Export as JSON
+              </a>
+            </>
+          )}
+          <SignOutButton />
         </div>
+        {isOffline && <p className="quiet">Exporting needs a connection.</p>}
       </Group>
     </Page>
   );

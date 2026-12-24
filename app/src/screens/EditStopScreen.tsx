@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { isGoogleMapsUrl, NOT_A_MAPS_LINK } from '../../../shared/mapsLink';
-import type { Stop, Trip } from '../../../shared/trip';
+import { MAX_EMERGENCY_NUMBER_LENGTH, type Stop, type Trip } from '../../../shared/trip';
 import { api } from '../api/endpoints';
 import { DeleteStopButton } from '../components/DeleteStopButton';
 import { Field } from '../components/Field';
@@ -52,7 +52,8 @@ function MoveButtons({ trip, stop }: { trip: Trip; stop: Stop }) {
 
 export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
   const navigate = useScreenNavigate();
-  const { replaceTrip } = useTrips();
+  const { access, replaceTrip } = useTrips();
+  const isOwner = access === 'owner';
   const [values, setValues] = useState({
     name: stop.name,
     nights: stop.nights,
@@ -60,6 +61,7 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
     stayName: stop.stayName ?? '',
     stayNote: stop.stayNote ?? '',
     stayMapUrl: stop.stayMapUrl ?? '',
+    emergencyNumber: stop.emergencyNumber ?? '',
   });
   const [errors, setErrors] = useState<{ name?: string; stayMapUrl?: string }>({});
   const { busy, error, save } = useSave();
@@ -87,6 +89,7 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
       stayName: values.stayName.trim() || null,
       stayNote: values.stayNote.trim() || null,
       stayMapUrl: stayMapUrl || null,
+      emergencyNumber: values.emergencyNumber.trim() || null,
     };
     void save(
       () => api.changeStop(trip.id, stop.id, changes),
@@ -138,9 +141,9 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
         </Field>
         <Field label="Note about the stay (optional)">
           {(props) => (
-            <input
+            <textarea
               {...props}
-              type="text"
+              rows={2}
               maxLength={2000}
               value={values.stayNote}
               onChange={(event) => set('stayNote', event.target.value)}
@@ -159,27 +162,38 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
             />
           )}
         </Field>
+        <Field label="Emergency number (optional)">
+          {(props) => (
+            <input
+              {...props}
+              type="tel"
+              placeholder="For example 112"
+              maxLength={MAX_EMERGENCY_NUMBER_LENGTH}
+              value={values.emergencyNumber}
+              onChange={(event) => set('emergencyNumber', event.target.value)}
+            />
+          )}
+        </Field>
         <SaveError error={error} />
         <button type="submit" className="button" disabled={busy}>
           Save stop
         </button>
       </form>
-      {isOneStop ? (
+      {!isOneStop && <MoveButtons trip={trip} stop={stop} />}
+      {isOwner && isOneStop && (
         <Link className="text-link" to={`/trips/${trip.id}/edit`}>
           Edit or delete the trip
         </Link>
-      ) : (
-        <>
-          <MoveButtons trip={trip} stop={stop} />
-          <DeleteStopButton
-            trip={trip}
-            stop={stop}
-            onDeleted={(changed) => {
-              navigate(`/trips/${trip.id}`);
-              replaceTrip(changed);
-            }}
-          />
-        </>
+      )}
+      {isOwner && !isOneStop && (
+        <DeleteStopButton
+          trip={trip}
+          stop={stop}
+          onDeleted={(changed) => {
+            navigate(`/trips/${trip.id}`);
+            replaceTrip(changed);
+          }}
+        />
       )}
     </Page>
   );
