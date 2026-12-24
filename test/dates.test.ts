@@ -1,6 +1,14 @@
 // Calendar rules.
 import { describe, expect, it } from 'vitest';
-import { addDays, isDate, isLocalDateTime, lastDay, localDateTimeAt, scheduleStops } from '../shared/dates';
+import {
+  addDays,
+  isDate,
+  isLocalDateTime,
+  lastDay,
+  localDateTimeAt,
+  localToInstant,
+  scheduleStops,
+} from '../shared/dates';
 
 describe('addDays', () => {
   it.each([
@@ -33,6 +41,26 @@ describe('isDate', () => {
     expect(isDate('2027-02-29')).toBe(false);
     expect(isDate('2028-02-29')).toBe(true);
     expect(isDate('2027-04-31')).toBe(false);
+  });
+});
+
+describe('localToInstant', () => {
+  it.each([
+    ['2027-01-15T12:00', 'Europe/Rome', '2027-01-15T11:00'],
+    ['2027-07-15T12:00', 'Europe/Rome', '2027-07-15T10:00'],
+    ['2027-07-15T12:00', 'Asia/Kathmandu', '2027-07-15T06:15'],
+    ['2027-07-15T00:30', 'Pacific/Auckland', '2027-07-14T12:30'],
+    // Clocks jump from 02:00 to 03:00: 02:30 does not exist and moves on an hour.
+    ['2027-03-28T01:59', 'Europe/Rome', '2027-03-28T00:59'],
+    ['2027-03-28T02:30', 'Europe/Rome', '2027-03-28T01:30'],
+    ['2027-03-28T03:00', 'Europe/Rome', '2027-03-28T01:00'],
+    // Clocks go back from 03:00 to 02:00: 02:30 happens twice and the first is meant.
+    ['2027-10-31T02:30', 'Europe/Rome', '2027-10-31T00:30'],
+    ['2027-10-31T03:00', 'Europe/Rome', '2027-10-31T02:00'],
+    ['2027-11-07T01:30', 'America/New_York', '2027-11-07T05:30'],
+    ['2027-03-14T02:30', 'America/New_York', '2027-03-14T07:30'],
+  ])('%s in %s is %s UTC', (local, timeZone, utc) => {
+    expect(localToInstant(local, timeZone).toISOString()).toBe(`${utc}:00.000Z`);
   });
 });
 

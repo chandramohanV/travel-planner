@@ -11,6 +11,7 @@ export const STOP_COLUMNS = {
   stayName: 'stay_name',
   stayNote: 'stay_note',
   stayMapUrl: 'stay_map_url',
+  emergencyNumber: 'emergency_number',
 } as const;
 export const TRANSPORT_COLUMNS = {
   mode: 'mode',
@@ -38,7 +39,7 @@ export function selectList(table: string, columns: Columns): string {
 export type TripRow = Omit<Trip, 'stops' | 'transports'>;
 export type StopRow = Omit<Stop, 'instructions'> & { tripId: string };
 export type TransportRow = Omit<Transport, 'booked'> & { booked: number; tripId: string };
-export type InstructionRow = Omit<Instruction, 'mustKnow'> & { mustKnow: number };
+export type InstructionRow = Omit<Instruction, 'mustKnow' | 'done'> & { mustKnow: number; done: number };
 
 function withoutTripId<T extends { tripId: string }>(row: T): Omit<T, 'tripId'> {
   const copy: Omit<T, 'tripId'> & { tripId?: string } = { ...row };
@@ -72,6 +73,7 @@ export function assembleTrips(
       instructions: (instructionsByStop.get(stop.id) ?? []).map((row) => ({
         ...row,
         mustKnow: row.mustKnow === 1,
+        done: row.done === 1,
       })),
     })),
     transports: (transportsByTrip.get(trip.id) ?? []).map(withoutTripId).map((transport) => ({
