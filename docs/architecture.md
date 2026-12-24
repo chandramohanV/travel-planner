@@ -16,7 +16,7 @@ React, TypeScript and Vite for the app. One Cloudflare Worker serves the app and
 
 JSON in and out. Every change to a trip returns the whole changed `Trip`, so the app never has to guess what changed.
 Errors are `{ "error": { "code": string, "message": string, "field"?: string } }`. The message is written for the person using the app.
-Codes: `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_allowed` 403, `not_found` 404, `invalid` 400, `needs_confirmation` 409, `link_closed` 410.
+Codes: `import_failed` 502, `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_allowed` 403, `not_found` 404, `invalid` 400, `needs_confirmation` 409, `link_closed` 410.
 
 | Method and path | Body | Returns |
 |---|---|---|
@@ -43,6 +43,7 @@ Codes: `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_
 | `DELETE /api/trips/:tripId/share-links/:linkId` | | 204, stops sharing with that person |
 | `GET /api/guest` | | `GuestView`: `{ guestName, role, closesAt, trip }`, guests only |
 | `GET /api/places?q=` | | `{ places: { name, region, country, timeZone, latitude, longitude }[] }`, looked up at Open-Meteo. Latitude and longitude are both numbers or both null. |
+| `POST /api/trips/:tripId/booking-suggestions` | `{ emailText }`, at most 15,000 characters | `{ suggestions }` (`shared/bookingImport.ts`), owner only. Saves nothing. |
 | `GET /api/export?format=text` or `json` | | A download with every trip, stop, transport and instruction, and every saved list (`{ trips, lists }`). Files are listed by name only. |
 | `POST /api/trips/:tripId/copy` | `{ startDate, name? }` | 201 `Trip`, owner only |
 | `GET /api/lists` | | `{ lists: InstructionList[] }` (`shared/lists.ts`), by name, owner only |
@@ -127,3 +128,14 @@ The server always sends them; trips saved on a phone by an older app version lac
 - **Service worker:** on a push, fetch `GET /api/reminders/due` (session cookie) and always show a notification. It lists unticked reminders claimed in the last 15 minutes, or after `since` (at most 12 hours back). Use `instructionId` as the notification tag, so that each reminder is shown once.
 - **Subscriptions:** only `https` endpoints of `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, `web.push.apple.com` and `*.push.apple.com`; redirects are not followed; the newest 20 are kept.
 - **Setup:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secret) and `VAPID_SUBJECT` (the app's https address). Without all three, reminders are off and `config` says so.
+
+## Booking import
+
+The owner pastes the text of a booking email. The app saves a chosen suggestion with the instruction or transport route.
+
+- **Model:** `@cf/zai-org/glm-4.7-flash` through the `AI` binding ([model](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/), [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), checked 24 December 2026).
+- **Cost:** 5,500 neurons per million input tokens, 36,400 per million output tokens, 10,000 neurons free a day. Worst case is one token per byte: 15,000 characters of 3 bytes plus 1,000 for the prompt is 46,000 input tokens, and output is capped at 2,000. 20 imports: 920,000 input tokens (5,060 neurons) and 40,000 output tokens (1,456 neurons), together 6,516.
+- **Limit:** 20 a UTC day, counted in D1 before the call. A failed call counts too.
+- **Privacy:** card numbers and numbers after a passport or identity document label are replaced before the call (`shared/redact.ts`). The email is not stored or logged.
+- **Trust:** the email goes in as delimited data. The answer is validated, links are removed, and the server picks the stop from the place name and date; `null` means the owner chooses. Transport from or to an unmatched stop is `null` too.
+- **Local runs:** the binding is not connected (`remoteBindings: false`), so importing answers `import_failed`.

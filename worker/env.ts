@@ -1,6 +1,7 @@
 // The Worker's bindings and the values every request carries.
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types/index';
 import type { ShareRole } from '../shared/share';
+import type { TextModel } from './booking/model';
 
 export type Env = {
   DB: D1Database;
@@ -13,6 +14,8 @@ export type Env = {
   VAPID_PRIVATE_KEY?: string;
   /** The app's https address, sent to the push service as the contact. */
   VAPID_SUBJECT?: string;
+  /** Workers AI, for reading booking emails. */
+  AI?: TextModel;
 };
 
 /** Someone holding an open link to one trip. */

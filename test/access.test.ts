@@ -31,6 +31,7 @@ const PROTECTED_ROUTES = [
   ['PUT', '/api/trips/t/instructions/i/reminder'],
   ['POST', '/api/trips/t/instructions/i/attachments'],
   ['GET', '/api/trips/t/attachments/a'],
+  ['POST', '/api/trips/t/booking-suggestions'],
   ['DELETE', '/api/trips/t/attachments/a'],
   ['GET', '/api/lists'],
   ['POST', '/api/lists'],
