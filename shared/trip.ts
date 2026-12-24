@@ -7,6 +7,7 @@ export const MOMENTS = ['before', 'arrival', 'stay', 'leaving'] as const;
 export const TRANSPORT_MODES = ['train', 'plane', 'car', 'bus', 'boat', 'other'] as const;
 export const MAX_NIGHTS = 365;
 export const MAX_STOPS = 50;
+export const MAX_EMERGENCY_NUMBER_LENGTH = 30;
 
 const shortText = z.string().trim().max(200);
 const requiredText = shortText.min(1, 'Fill in this field.');
@@ -23,6 +24,8 @@ export const newStopSchema = z.object({
   stayName: shortText.nullable().optional(),
   stayNote: longText.nullable().optional(),
   stayMapUrl: mapUrl.nullable().optional(),
+  /** Typed by the owner; the app never guesses it. */
+  emergencyNumber: z.string().trim().max(MAX_EMERGENCY_NUMBER_LENGTH).nullable().optional(),
 });
 export const stopChangesSchema = newStopSchema.partial();
 
@@ -56,6 +59,14 @@ const instructionFields = z.object({
 export const newInstructionSchema = instructionFields.partial().required({ text: true });
 export const instructionChangesSchema = instructionFields.partial();
 
+/** Ticking has its own request, so that the latest tick wins even when it was made without a connection. */
+export const doneSchema = z.object({
+  done: z.boolean(),
+  /** When the box was ticked, as an ISO time in UTC. */
+  changedAt: z.iso.datetime(),
+});
+
+export type DoneChange = z.infer<typeof doneSchema>;
 export type Moment = (typeof MOMENTS)[number];
 export type TransportMode = (typeof TRANSPORT_MODES)[number];
 export type NewTrip = z.infer<typeof newTripSchema>;
@@ -70,6 +81,7 @@ export type Instruction = z.infer<typeof instructionFields> & {
   id: string;
   stopId: string;
   position: number;
+  done: boolean;
 };
 export type Transport = TransportInput & { id: string; fromStopId: string; toStopId: string };
 export type Stop = {
@@ -81,6 +93,7 @@ export type Stop = {
   stayName: string | null;
   stayNote: string | null;
   stayMapUrl: string | null;
+  emergencyNumber: string | null;
   instructions: Instruction[];
 };
 /** Stop dates are never part of the stored trip: calculate them with `scheduleStops`. */

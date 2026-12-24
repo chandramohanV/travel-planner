@@ -224,6 +224,64 @@ describe('instructions', () => {
   });
 });
 
+describe('ticking off', () => {
+  async function tripWithNote() {
+    const { base, rome, florence } = await tripWithTwoStops();
+    const trip = await api.trip('POST', `${base}/stops/${rome}/instructions`, { text: 'Keys' });
+    const note = `${base}/instructions/${trip.stops[0]?.instructions[0]?.id}`;
+    const tick = (done: boolean, changedAt: string) => api.trip('PUT', `${note}/done`, { done, changedAt });
+    return { base, rome, florence, note, tick };
+  }
+  const isDone = (trip: Trip) => trip.stops.flatMap((s) => s.instructions)[0]?.done;
+
+  it('starts unticked and the last change wins by the time it was made', async () => {
+    const { base, tick } = await tripWithNote();
+    expect(isDone(await api.trip('GET', base))).toBe(false);
+    expect(isDone(await tick(true, '2026-05-02T10:00:00Z'))).toBe(true);
+    expect(isDone(await tick(false, '2026-05-02T09:59:59.999Z'))).toBe(true);
+    expect(isDone(await tick(false, '2026-05-02T10:00:01Z'))).toBe(false);
+  });
+
+  it('treats a time in the future as now, so later ticks still count', async () => {
+    const { tick } = await tripWithNote();
+    await tick(true, '2199-01-01T00:00:00Z');
+    expect(isDone(await tick(false, new Date().toISOString()))).toBe(false);
+  });
+
+  it('keeps the tick when things are changed, added or moved', async () => {
+    const { base, rome, florence, note, tick } = await tripWithNote();
+    await tick(true, new Date().toISOString());
+    await api.send('PATCH', note, { text: 'All keys', done: false });
+    await api.send('POST', `${base}/stops`, stopInput('Venice'));
+    const { stops } = await api.trip('GET', base);
+    const stopIds = [florence, rome, stops[2]?.id];
+    expect(isDone(await api.trip('PUT', `${base}/stop-order`, { stopIds }))).toBe(true);
+  });
+
+  it.each([
+    [{ done: 'yes', changedAt: '2026-05-02T10:00:00Z' }, 'done'],
+    [{ done: true, changedAt: 'yesterday' }, 'changedAt'],
+  ])('refuses %o', async (body, field) => {
+    const { note } = await tripWithNote();
+    const error = await errorOf(await api.send('PUT', `${note}/done`, body));
+    expect(error).toMatchObject({ status: 400, code: 'invalid', field });
+  });
+});
+
+describe('emergency number', () => {
+  it('is stored, changed, cleared and limited to 30 characters', async () => {
+    const { base, rome } = await tripWithTwoStops();
+    const stopPath = `${base}/stops/${rome}`;
+    const number = async (emergencyNumber: string | null) =>
+      (await api.trip('PATCH', stopPath, { emergencyNumber })).stops[0]?.emergencyNumber;
+    expect((await api.trip('GET', base)).stops[0]?.emergencyNumber).toBeNull();
+    expect(await number(' 112 ')).toBe('112');
+    expect(await number(null)).toBeNull();
+    const error = await errorOf(await api.send('PATCH', stopPath, { emergencyNumber: '1'.repeat(31) }));
+    expect(error).toMatchObject({ code: 'invalid', field: 'emergencyNumber' });
+  });
+});
+
 describe('ids from another trip', () => {
   it('are not found, and nothing changes', async () => {
     const mine = await tripWithTwoStops();
@@ -238,6 +296,7 @@ describe('ids from another trip', () => {
       ['POST', `${mine.base}/stops/${other.rome}/instructions`, { text: 'x' }],
       ['PATCH', note, { text: 'y' }],
       ['DELETE', note],
+      ['PUT', `${note}/done`, { done: true, changedAt: '2026-01-01T00:00:00Z' }],
     ];
     for (const [method, path, body] of attempts) {
       const error = await errorOf(await api.send(method, path, body));

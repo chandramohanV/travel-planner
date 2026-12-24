@@ -9,6 +9,7 @@ import { InstructionScreen } from './screens/InstructionScreen';
 import { NewTripScreen } from './screens/NewTripScreen';
 import { NotFound } from './screens/NotFound';
 import { StopScreen } from './screens/StopScreen';
+import { TodayScreen } from './screens/TodayScreen';
 import { TransportScreen } from './screens/TransportScreen';
 import { TripScreen } from './screens/TripScreen';
 import { TripsScreen } from './screens/TripsScreen';
@@ -67,6 +68,7 @@ export function TripRoutes() {
   return (
     <Routes key={pathname}>
       <Route path="/" element={<TripsScreen />} />
+      <Route path="/today" element={<TodayScreen />} />
       <Route path="/new" element={<NewTripScreen />} />
       <Route path="/trips/:tripId" element={<WithTrip>{(trip) => <TripScreen trip={trip} />}</WithTrip>} />
       <Route

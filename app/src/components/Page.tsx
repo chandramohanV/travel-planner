@@ -5,10 +5,17 @@ import { Icon } from './Icon';
 
 const APP_NAME = 'Travel planner';
 
-type PageProps = { title: string; header?: ReactNode; footer?: ReactNode; children: ReactNode };
+type PageProps = {
+  title: string;
+  header?: ReactNode;
+  /** A yellow header, for a screen that is named by its destination. */
+  isBoardHeader?: boolean;
+  footer?: ReactNode;
+  children: ReactNode;
+};
 
-export function Page({ title, header, footer, children }: PageProps) {
-  const main = useRef<HTMLElement>(null);
+export function Page({ title, header, isBoardHeader, footer, children }: PageProps) {
+  const page = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const previous = document.title;
@@ -21,15 +28,17 @@ export function Page({ title, header, footer, children }: PageProps) {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    main.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+    page.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
   }, []);
 
   return (
-    <div className="page">
-      {header && <header className="page__header">{header}</header>}
-      <main className="page__main" ref={main}>
-        {children}
-      </main>
+    <div className="page" ref={page}>
+      {header && (
+        <header className={isBoardHeader ? 'page__header page__header--board' : 'page__header'}>
+          {header}
+        </header>
+      )}
+      <main className="page__main">{children}</main>
       {footer}
     </div>
   );

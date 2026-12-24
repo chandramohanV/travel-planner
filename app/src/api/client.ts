@@ -3,10 +3,12 @@ export type ApiError = { code: string; message: string; field?: string };
 export type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-const NOT_SIGNED_IN = 'not_signed_in';
+export const NOT_SIGNED_IN = 'not_signed_in';
+/** A weak signal can leave a request hanging; reading and ticking are safe to give up on and repeat. */
+const PATIENCE_MS = 8000;
 const UNREACHABLE: ApiError = {
   code: 'unreachable',
-  message: 'Could not reach the server. Check your connection and try again.',
+  message: 'This needs a connection. Check yours and try again.',
 };
 const UNEXPECTED: ApiError = { code: 'unexpected', message: 'Something went wrong. Please try again.' };
 
@@ -21,7 +23,14 @@ function isErrorBody(body: unknown): body is { error: ApiError } {
   return typeof body === 'object' && body !== null && 'error' in body;
 }
 
-export async function request<T>(method: Method, path: string, body?: unknown): Promise<Result<T>> {
+type RequestOptions = { isRepeatable?: boolean };
+
+export async function request<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  { isRepeatable = method === 'GET' }: RequestOptions = {},
+): Promise<Result<T>> {
   let response: Response;
   let payload: unknown;
   try {
@@ -29,6 +38,7 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
       method,
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: isRepeatable ? AbortSignal.timeout(PATIENCE_MS) : undefined,
     });
     const text = await response.text();
     payload = text ? JSON.parse(text) : undefined;

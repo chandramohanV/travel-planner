@@ -23,10 +23,10 @@ function indent(lines: string[]): string[] {
   return lines.flatMap((line) => line.split('\n')).map((line) => `  ${line}`);
 }
 
-function instructionLines({ text, at, detail, mustKnow, mapUrl }: Instruction): string[] {
+function instructionLines({ text, at, detail, mustKnow, mapUrl, done }: Instruction): string[] {
   const time = at ? `${readableTime(at)}  ` : '';
-  const flag = mustKnow ? ' [Must know]' : '';
-  return [`- ${time}${text}${flag}`, ...indent([...(detail ? [detail] : []), ...labelled('Map', mapUrl)])];
+  const flags = `${mustKnow ? ' [Must know]' : ''}${done ? ' [Done]' : ''}`;
+  return [`- ${time}${text}${flags}`, ...indent([...(detail ? [detail] : []), ...labelled('Map', mapUrl)])];
 }
 
 function momentLines(instructions: Instruction[]): string[] {
@@ -57,6 +57,7 @@ function stopLines(stop: Stop, dates: StopDates | undefined): string[] {
     ...labelled('Stay', stop.stayName),
     ...labelled('Stay note', stop.stayNote),
     ...labelled('Stay map', stop.stayMapUrl),
+    ...labelled('Emergency number', stop.emergencyNumber),
     ...momentLines(stop.instructions),
   ];
 }

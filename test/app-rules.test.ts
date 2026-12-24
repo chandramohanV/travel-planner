@@ -22,6 +22,7 @@ const instruction = (id: string, position: number, at: string | null = null): In
   at,
   mustKnow: false,
   mapUrl: null,
+  done: false,
 });
 
 const stop = (id: string) => ({
@@ -33,6 +34,7 @@ const stop = (id: string) => ({
   stayName: null,
   stayNote: null,
   stayMapUrl: null,
+  emergencyNumber: null,
   instructions: [],
 });
 

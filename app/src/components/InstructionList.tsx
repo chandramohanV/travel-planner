@@ -1,16 +1,28 @@
 // The instructions of one stop, grouped by the moment they are needed.
 import { Link } from 'react-router';
+import { useTrips } from '../state/trips';
 import { formatDateTime } from '../../../shared/format';
 import type { Instruction } from '../../../shared/trip';
 import { groupByMoment } from '../../../shared/tripView';
 import { MOMENT_LABELS } from './labels';
 import { MapButton } from './MapButton';
 
-function InstructionRow({ instruction, editPath }: { instruction: Instruction; editPath: string }) {
-  const { text, detail, at, mustKnow, mapUrl } = instruction;
+type RowProps = { instruction: Instruction; tripId: string; editPath: string };
+
+function InstructionRow({ instruction, tripId, editPath }: RowProps) {
+  const { setDone } = useTrips();
+  const { id, text, detail, at, mustKnow, mapUrl, done } = instruction;
   const notes = [at && formatDateTime(at), detail].filter(Boolean).join('. ');
   return (
-    <li className="row">
+    <li className={done ? 'row row--done' : 'row'}>
+      <label className="row__tick">
+        <input
+          type="checkbox"
+          aria-label={`Done: ${text}`}
+          checked={done}
+          onChange={(event) => setDone(tripId, id, event.target.checked)}
+        />
+      </label>
       <Link className="row__text" to={editPath}>
         <span className="row__title">{text}</span>
         {(mustKnow || notes) && (
@@ -25,9 +37,9 @@ function InstructionRow({ instruction, editPath }: { instruction: Instruction; e
   );
 }
 
-type InstructionListProps = { instructions: Instruction[]; basePath: string };
+type InstructionListProps = { instructions: Instruction[]; tripId: string; basePath: string };
 
-export function InstructionList({ instructions, basePath }: InstructionListProps) {
+export function InstructionList({ instructions, tripId, basePath }: InstructionListProps) {
   if (instructions.length === 0) {
     return <p className="quiet">Nothing to remember here yet. Add your first instruction.</p>;
   }
@@ -36,7 +48,12 @@ export function InstructionList({ instructions, basePath }: InstructionListProps
       <h2 className="section-heading">{MOMENT_LABELS[moment]}</h2>
       <ul className="list">
         {items.map((item) => (
-          <InstructionRow key={item.id} instruction={item} editPath={`${basePath}/instructions/${item.id}`} />
+          <InstructionRow
+            key={item.id}
+            instruction={item}
+            tripId={tripId}
+            editPath={`${basePath}/instructions/${item.id}`}
+          />
         ))}
       </ul>
     </section>

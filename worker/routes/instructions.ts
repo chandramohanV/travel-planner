@@ -1,14 +1,32 @@
 // The instructions at the stops of a trip.
 import { Hono } from 'hono';
-import { instructionChangesSchema, newInstructionSchema } from '../../shared/trip';
+import {
+  doneSchema,
+  instructionChangesSchema,
+  newInstructionSchema,
+  type DoneChange,
+} from '../../shared/trip';
 import { accessTrip, instructionOf, stopOf } from '../access';
 import { INSTRUCTION_COLUMNS } from '../db/rows';
 import { insertRow, updateRow } from '../db/statements';
 import type { AppEnv, Dependencies } from '../env';
+import type { D1Database } from '@cloudflare/workers-types/index';
 import { parseBody } from '../validate';
 import { saveAndRespond } from './respond';
 
 const DEFAULTS = { moment: 'arrival', mustKnow: false } as const;
+
+/** The last tick wins by the time it was made, so one that arrives late from a phone changes nothing. */
+function tick(db: D1Database, instructionId: string, { done, changedAt }: DoneChange, now: Date) {
+  // A phone whose clock runs ahead must not be able to block later ticks.
+  const madeAt = new Date(Math.min(Date.parse(changedAt), now.getTime())).toISOString();
+  return db
+    .prepare(
+      `UPDATE instructions SET done = ?1, done_changed_at = ?2
+       WHERE id = ?3 AND (done_changed_at IS NULL OR done_changed_at <= ?2)`,
+    )
+    .bind(Number(done), madeAt, instructionId);
+}
 
 export function instructionRoutes({ now }: Dependencies) {
   return new Hono<AppEnv>()
@@ -30,6 +48,12 @@ export function instructionRoutes({ now }: Dependencies) {
       return saveAndRespond(c, now(), [
         updateRow(c.env.DB, 'instructions', id, INSTRUCTION_COLUMNS, changes),
       ]);
+    })
+    .put('/:tripId/instructions/:instructionId/done', async (c) => {
+      const { id } = instructionOf(await accessTrip(c), c.req.param('instructionId'));
+      const change = await parseBody(c, doneSchema);
+      const at = now();
+      return saveAndRespond(c, at, [tick(c.env.DB, id, change, at)]);
     })
     .delete('/:tripId/instructions/:instructionId', async (c) => {
       const { id } = instructionOf(await accessTrip(c), c.req.param('instructionId'));

@@ -1,4 +1,5 @@
 // The API routes of docs/architecture.md, as typed functions.
+import type { PendingTick } from '../../../shared/tickQueue';
 import type {
   InstructionChanges,
   NewInstruction,
@@ -47,6 +48,13 @@ export const api = {
   changeInstruction: (tripId: string, id: string, changes: InstructionChanges) =>
     request<Trip>('PATCH', instructionPath(tripId, id), changes),
   deleteInstruction: (tripId: string, id: string) => request<Trip>('DELETE', instructionPath(tripId, id)),
+  setDone: ({ tripId, instructionId, done, changedAt }: PendingTick) =>
+    request<Trip>(
+      'PUT',
+      `${instructionPath(tripId, instructionId)}/done`,
+      { done, changedAt },
+      { isRepeatable: true },
+    ),
   places: (query: string) =>
     request<{ places: Place[] }>('GET', `/api/places?q=${encodeURIComponent(query)}`),
 };

@@ -48,6 +48,23 @@ export function lastDay(startDate: string, stops: readonly { nights: number }[])
   return scheduleStops(startDate, stops).at(-1)?.departure ?? startDate;
 }
 
+function offsetAt(instant: number, timeZone: string): number {
+  return Date.parse(`${localDateTimeAt(new Date(instant), timeZone)}Z`) - instant;
+}
+
+/**
+ * The instant at which clocks in a time zone show YYYY-MM-DDTHH:mm. When clocks go back the time occurs
+ * twice and the first is meant; when they go forward it never occurs and it moves on by the skipped hour.
+ */
+export function localToInstant(local: string, timeZone: string): Date {
+  const asUtc = Date.parse(`${local}Z`);
+  // The offsets a day earlier and later are the ones on either side of any clock change nearby.
+  const before = asUtc - offsetAt(asUtc - MS_PER_DAY, timeZone);
+  const after = asUtc - offsetAt(asUtc + MS_PER_DAY, timeZone);
+  const matches = [before, after].filter((instant) => localDateTimeAt(new Date(instant), timeZone) === local);
+  return new Date(matches.length > 0 ? Math.min(...matches) : before);
+}
+
 /** The wall-clock time in a time zone at one instant, as YYYY-MM-DDTHH:mm. */
 export function localDateTimeAt(instant: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {

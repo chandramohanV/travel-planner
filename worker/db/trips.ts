@@ -43,7 +43,7 @@ async function queryTrips(db: D1Database, tripId?: string): Promise<Trip[]> {
       's.position',
     ),
     select(
-      `i.id, i.stop_id AS "stopId", i.position, ${selectList('i', INSTRUCTION_COLUMNS)}
+      `i.id, i.stop_id AS "stopId", i.position, i.done, ${selectList('i', INSTRUCTION_COLUMNS)}
        FROM instructions i JOIN stops s ON s.id = i.stop_id`,
       's.trip_id',
       'i.position',
