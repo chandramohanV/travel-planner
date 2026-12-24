@@ -54,6 +54,11 @@ test('a stop can be dragged by touch', async ({ page, context }) => {
   });
   await page.goto(`/trips/${trip.id}`);
   const handle = await page.getByRole('button', { name: 'Move Rome' }).boundingBox();
+  await expect(page.getByText('Saved on this phone')).toBeVisible();
+  expect(
+    await page.getByRole('button', { name: 'Move Rome' }).boundingBox(),
+    'the route stays in place when the saved note appears',
+  ).toEqual(handle);
   const target = await page.getByRole('button', { name: 'Move Venice' }).boundingBox();
   if (!handle || !target) throw new Error('The drag handles are not on screen.');
 

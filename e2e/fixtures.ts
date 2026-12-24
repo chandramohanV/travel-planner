@@ -52,5 +52,11 @@ export function addTransport(
   return send(page.request, 'put', path, transport);
 }
 
+/** Trips, also when the app opens on Today because some test has a trip under way. */
+export async function openTrips(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Trips', exact: true }).click();
+}
+
 /** The boards of the route, in the order shown. */
 export const routeNames = (page: Page) => page.getByRole('main').locator('.board__name');

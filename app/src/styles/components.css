@@ -30,7 +30,10 @@
 
 .header-actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 8px;
+  margin-left: auto;
 }
 
 .header-link {
@@ -382,7 +385,17 @@ textarea {
 textarea {
   padding: 14px 16px;
   line-height: 1.35;
-  resize: none;
+  resize: vertical;
+  /* Grows with the text where the browser can. */
+  field-sizing: content;
+}
+
+.typed-text {
+  white-space: pre-line;
+}
+
+.typed-text--lines {
+  display: block;
 }
 
 .textarea--main {
@@ -525,4 +538,126 @@ input[type='checkbox'] {
 
 .dialog::backdrop {
   background: rgb(27 29 34 / 60%);
+}
+
+/* The yellow header of Today */
+.page__header--board {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: max(env(safe-area-inset-top), 32px) var(--gutter) 18px;
+  margin-bottom: 16px;
+  background: var(--board-yellow);
+}
+
+.page__header--board :focus-visible {
+  outline-color: var(--ink);
+}
+
+/* Ticking off */
+.row__tick {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  width: var(--touch);
+  min-height: var(--touch);
+  margin-right: -12px;
+  padding-top: 13px;
+  cursor: pointer;
+}
+
+.row--done .row__title {
+  text-decoration: line-through;
+}
+
+/* On the road */
+.now-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: var(--radius-board);
+  background: var(--ink);
+  color: var(--white);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.now-card:hover {
+  color: var(--white);
+}
+
+.now-card__label {
+  margin: 0;
+  color: var(--board-yellow);
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+
+.now-card__title {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Links on the dark card must stay readable. */
+.now-card--today a,
+.now-card--today a:hover {
+  color: var(--white);
+  text-decoration: underline;
+}
+
+.now-card--today .not-booked {
+  color: var(--board-yellow);
+}
+
+.now-card--today :focus-visible {
+  outline-color: var(--board-yellow);
+}
+
+.side-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--size-second);
+}
+
+.notice {
+  margin: 0;
+  padding: 10px var(--gutter);
+  background: var(--white);
+  border-bottom: 2px solid var(--ink);
+  font-size: var(--size-second);
+  font-weight: 600;
+}
+
+.side-note--waiting {
+  visibility: hidden;
+}
+
+/* Sharing */
+.page__header--shared {
+  justify-content: flex-start;
+  padding: max(env(safe-area-inset-top), 24px) var(--gutter) 16px;
+  background: var(--ink);
+  color: var(--white);
+}
+
+.page__header--shared + .page__main {
+  padding-top: 20px;
+}
+
+.shared-with {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.shared-with .icon {
+  color: var(--board-yellow);
+}
+
+.shared-with__until {
+  display: block;
+  font-size: var(--size-second);
 }

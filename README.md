@@ -2,7 +2,7 @@
 
 A phone-first web app for planning trips. A trip has one or more destinations, and each destination holds the instructions you need there.
 
-**Status:** phase 1, the core planner, is built. Phase 2 comes next. `docs/phases.md` shows what each phase holds.
+**Status:** phase 1, the core planner, phase 2, on the road, and phase 3, sharing one trip, are built. Phase 4 comes next. `docs/phases.md` shows what each phase holds.
 
 ## See the design
 

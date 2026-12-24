@@ -17,6 +17,19 @@ export default tseslint.config(
   },
   js.configs.recommended,
   tseslint.configs.strict,
+  {
+    files: ['app/src/offline/serviceWorker.js'],
+    languageOptions: {
+      globals: {
+        self: 'readonly',
+        caches: 'readonly',
+        fetch: 'readonly',
+        URL: 'readonly',
+        SHELL_VERSION: 'readonly',
+        SHELL_FILES: 'readonly',
+      },
+    },
+  },
   { files: ['app/**/*.tsx'], ...jsxA11y.flatConfigs.recommended },
   {
     files: ['app/**/*.{ts,tsx}'],
