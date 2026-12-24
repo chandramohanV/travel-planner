@@ -66,6 +66,7 @@ export function useTicks(replaceTrip: (trip: Trip) => void) {
     return onOtherTab((message) => {
       if (message.type === 'ticks') void refresh();
       if (message.type === 'trip') replaceTrip(message.trip);
+      if (message.type === 'signedOut') setPending([]);
     });
   }, [refresh, replaceTrip]);
 

@@ -1,7 +1,7 @@
 // Using a trip without a connection: reading it, ticking off, and catching up afterwards.
 import type { Page } from '@playwright/test';
 import type { Trip } from '../shared/trip';
-import { addInstruction, createTrip, expect, PASSCODE, stop, test, unique } from './fixtures';
+import { addInstruction, createTrip, expect, openTrips, PASSCODE, stop, test, unique } from './fixtures';
 
 const SAVED = 'Saved on this phone, works without signal';
 
@@ -24,6 +24,24 @@ async function doneOnServer(page: Page, trip: Trip): Promise<boolean[]> {
   if (!response.ok()) return [];
   const loaded = (await response.json()) as Trip;
   return loaded.stops[0]?.instructions.map((item) => item.done) ?? [];
+}
+
+/** The `done` of every tick still waiting on the device. */
+function storedTicks(page: Page): Promise<boolean[]> {
+  return page.evaluate(
+    () =>
+      new Promise<boolean[]>((resolve, reject) => {
+        const open = indexedDB.open('travel-planner');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction('ticks').objectStore('ticks').getAll();
+          all.onsuccess = () => {
+            open.result.close();
+            resolve((all.result as { done: boolean }[]).map((tick) => tick.done));
+          };
+        };
+      }),
+  );
 }
 
 async function openAndSave(page: Page, trip: Trip) {
@@ -106,6 +124,10 @@ test('signing out warns about unsent ticks and removes the saved trips', async (
 test('the app can be installed and never stores answers of the server', async ({ page }) => {
   const trip = await tripWithTwoInstructions(page, '2032-08-10');
   await openAndSave(page, trip);
+  // Only after a reload do the app's requests pass through the service worker.
+  await page.reload();
+  await expect(page.getByText(SAVED)).toBeVisible();
+  expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   expect(manifest).toMatchObject({ display: 'standalone', start_url: '/' });
   for (const { src } of manifest.icons as { src: string }[]) {
@@ -121,4 +143,86 @@ test('the app can be installed and never stores answers of the server', async ({
   });
   expect(stored).toContain('/');
   expect(stored.filter((path) => path.startsWith('/api'))).toEqual([]);
+});
+
+test('a refused tick stays waiting, is said to wait and is sent again later', async ({ page }) => {
+  const trip = await tripWithTwoInstructions(page, '2032-09-10');
+  await page.clock.install();
+  await openAndSave(page, trip);
+  const tooMany = { status: 429, json: { error: { code: 'too_many_attempts', message: 'Wait.' } } };
+  await page.route('**/done', (route) => route.fulfill(tooMany));
+  await box(page, 'Buy water').check();
+  await page.clock.runFor(1_500);
+  await expect(page.getByText('1 tick waiting to be sent.')).toBeVisible();
+  await page.reload();
+  await expect(box(page, 'Buy water')).toBeChecked();
+
+  await page.unroute('**/done');
+  await page.clock.runFor(6_000);
+  await expect.poll(() => doneOnServer(page, trip)).toEqual([false, true]);
+  await expect(page.getByText('waiting to be sent')).toBeHidden();
+});
+
+test('a tick changed while the first one is on its way is sent as well', async ({ page }) => {
+  const trip = await tripWithTwoInstructions(page, '2032-10-10');
+  await openAndSave(page, trip);
+  const sent: boolean[] = [];
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/done', async (route) => {
+    sent.push((route.request().postDataJSON() as { done: boolean }).done);
+    await held;
+    await route.continue();
+  });
+  await box(page, 'Buy water').check();
+  await expect.poll(() => sent).toEqual([true]);
+  await box(page, 'Buy water').uncheck();
+  // The newer tick is on the device before the first one is answered.
+  await expect.poll(() => storedTicks(page)).toEqual([false]);
+  release();
+  await expect.poll(() => sent).toEqual([true, false]);
+  await expect.poll(() => storedTicks(page)).toEqual([]);
+  expect(await doneOnServer(page, trip)).toEqual([false, false]);
+});
+
+test('signing out in one tab empties the other, also while it is still loading', async ({
+  page,
+  context,
+}) => {
+  const trip = await tripWithTwoInstructions(page, '2032-11-10');
+  await openAndSave(page, trip);
+  await context.route('**/done', (route) => route.abort());
+  const other = await context.newPage();
+  await other.goto(stopPath(trip));
+  await box(page, 'Buy water').check();
+  await expect(box(other, 'Buy water')).toBeChecked();
+
+  const late = await context.newPage();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let isAsked = false;
+  await late.route('**/api/trips', async (route) => {
+    const answer = await route.fetch();
+    isAsked = true;
+    await held;
+    await route.fulfill({ response: answer });
+  });
+  await late.goto(stopPath(trip));
+  await expect.poll(() => isAsked).toBe(true);
+
+  await openTrips(page);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out anyway' }).click();
+  await expect(other.getByLabel('Passcode')).toBeVisible();
+  await expect(late.getByLabel('Passcode')).toBeVisible();
+  const answered = late.waitForResponse('**/api/trips');
+  release();
+  await answered;
+  await expect(late.getByLabel('Passcode')).toBeVisible();
+  expect(await storedTicks(page)).toEqual([]);
+
+  await other.getByLabel('Passcode').fill(PASSCODE);
+  await other.getByRole('button', { name: 'Sign in' }).click();
+  await expect(box(other, 'Buy water')).not.toBeChecked();
+  await expect(other.getByText('waiting to be sent')).toBeHidden();
 });

@@ -1,10 +1,10 @@
 // Who is using the app and which trips they see: from the server, or from the device without a connection.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Trip } from '../../../shared/trip';
 import { withTrip } from '../../../shared/tripView';
 import { NOT_SIGNED_IN, onSignedOut, type ApiError } from '../api/client';
 import { api } from '../api/endpoints';
-import { readSavedTrips } from '../offline/store';
+import { clearDevice, readSavedTrips } from '../offline/store';
 import { onOtherTab } from '../offline/tabs';
 import { openTodayOnLaunch } from './launch';
 
@@ -70,15 +70,22 @@ function next(current: Session, loaded: Loaded): Session {
 export function useSession() {
   const [session, setSession] = useState<Session>({ status: 'loading' });
 
-  const load = useCallback(
-    () =>
-      loadSession().then((loaded) => {
-        if (loaded.status === 'loaded') openTodayOnLaunch(loaded.trips);
-        if (loaded.status === 'failed' && loaded.saved) openTodayOnLaunch(loaded.saved);
-        setSession((current) => next(current, loaded));
-      }),
-    [],
-  );
+  /** Raised by every sign-out, so that an answer asked for before it brings no trips back. */
+  const signOuts = useRef(0);
+  const endSession = useCallback(() => {
+    signOuts.current += 1;
+    setSession({ status: 'signedOut' });
+  }, []);
+
+  const load = useCallback(() => {
+    const signOutsBefore = signOuts.current;
+    return loadSession().then((loaded) => {
+      if (signOuts.current !== signOutsBefore) return;
+      if (loaded.status === 'loaded') openTodayOnLaunch(loaded.trips);
+      if (loaded.status === 'failed' && loaded.saved) openTodayOnLaunch(loaded.saved);
+      setSession((current) => next(current, loaded));
+    });
+  }, []);
 
   useEffect(() => void load(), [load]);
 
@@ -95,9 +102,12 @@ export function useSession() {
   useEffect(
     () =>
       onOtherTab((message) => {
-        if (message.type === 'signedOut') setSession({ status: 'signedOut' });
+        if (message.type !== 'signedOut') return;
+        endSession();
+        // This tab may have stored its trips again while the other one was clearing them.
+        void clearDevice().catch(() => undefined);
       }),
-    [],
+    [endSession],
   );
 
   const updateTrips = useCallback((update: (trips: Trip[]) => Trip[]) => {
@@ -113,7 +123,5 @@ export function useSession() {
     (tripId: string) => updateTrips((trips) => trips.filter((trip) => trip.id !== tripId)),
     [updateTrips],
   );
-  const endSession = useCallback(() => setSession({ status: 'signedOut' }), []);
-
   return { session, load, replaceTrip, removeTrip, endSession };
 }

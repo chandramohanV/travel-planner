@@ -53,7 +53,7 @@ describe('sending ticks', () => {
     expect(left()).toEqual([]);
   });
 
-  it.each(['not_signed_in', 'unreachable', 'internal', 'unexpected'])(
+  it.each(['not_signed_in', 'too_many_attempts', 'unreachable', 'internal', 'unexpected'])(
     'keeps everything after %s',
     async (code) => {
       const { run, sent, left } = queue([tick('a', '1'), tick('b', '2')], () => refused(code));
@@ -89,9 +89,24 @@ describe('on the road', () => {
     expect(stillToDo(trip)).toBe(1);
   });
 
-  it('turns a typed number into a link only when it has digits', () => {
-    expect(telHref('+39 06 (112)')).toBe('tel:+3906112');
-    expect(telHref('ask the host')).toBeNull();
+  it.each([
+    ['112', 'tel:112'],
+    ['+39 06 (112).45-6', 'tel:+3906112456'],
+  ])('links the single number %s', (typed, href) => {
+    expect(telHref(typed)).toBe(href);
+  });
+
+  it.each([
+    '112 / 113',
+    '112 113',
+    '112 - 118',
+    '112 or 113',
+    'ask the host',
+    '1',
+    '1234567890123456',
+    '39+06',
+  ])('leaves %s as plain text', (typed) => {
+    expect(telHref(typed)).toBeNull();
   });
 
   it('names the day in full', () => {

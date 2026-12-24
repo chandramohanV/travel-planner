@@ -19,9 +19,14 @@ function open(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => {
       const database = request.result;
+      // The browser closes a connection when storage is cleared or another version of the app needs it.
+      const forget = () => {
+        connection = null;
+      };
+      database.onclose = forget;
       database.onversionchange = () => {
         database.close();
-        connection = null;
+        forget();
       };
       resolve(database);
     };

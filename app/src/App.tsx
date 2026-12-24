@@ -9,6 +9,7 @@ import { Page, PageTitle } from './components/Page';
 import { SaveError } from './components/SaveError';
 import { clearDevice } from './offline/store';
 import { tellOtherTabs } from './offline/tabs';
+import { useRetry } from './offline/useRetry';
 import { useTicks } from './offline/useTicks';
 import { SignIn } from './screens/SignIn';
 import { TripsContext, type TripsStore } from './state/trips';
@@ -64,6 +65,7 @@ export function App() {
   const trips = useMemo(() => overlayTicks(current?.trips ?? [], pending), [current?.trips, pending]);
 
   useReconnect(send, load, current?.isUnreachable ?? false);
+  useRetry(send, current !== null && !current.isExpired && pending.length > 0);
   useEffect(() => {
     if (loads !== undefined) void send();
   }, [loads, send]);

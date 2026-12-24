@@ -63,3 +63,12 @@ Codes: `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_
 - **Must know:** every "Must know" item of the current stop, ticked or not, and on a moving day of the next stop too.
 
 A local time that occurs twice (clocks go back) means the first one; one that does not exist (clocks go forward) moves on by the skipped hour.
+
+## Without a connection
+
+- **The app:** `app/serviceWorkerPlugin.ts` writes `sw.js` at build time with every built file, versioned by their content. It keeps all of them or none, answers page requests from that copy and never touches `/api`. A new version takes over once every tab of the app is closed, so an open form keeps its files and its typed text.
+- **The trips:** each list from the server is stored in IndexedDB and is shown when the server cannot be reached. "Saved on this phone" appears only once both the trips and the app are stored.
+- **Ticks:** every tick is stored first and then sent, one per instruction, oldest first, by one tab at a time. It leaves the queue when the server accepts it or says the instruction is gone; anything else (no connection, 401, 429, a server error) keeps it. Waiting ticks show on top of the server's data and are tried again on reconnect, on return to the app and with growing pauses while it is on screen.
+- **Signing out** removes the stored trips and ticks in every tab, after asking when ticks are unsent. An ended session removes nothing.
+- **Known limit:** a phone that stays offline keeps showing its copy, also after the passcode was changed elsewhere.
+- **Emergency number:** it is a `tel:` link only when the text is one number; anything else is shown as typed.

@@ -35,10 +35,10 @@ Finish one phase before starting the next. Tick a line only after checking it.
 
 **Done when:**
 
-- [ ] In airplane mode, a trip opened before shows every instruction
-- [ ] Ticks made without a connection are saved when the connection returns
-- [ ] The right "next" item shows after crossing a time zone
-- [ ] On a moving day, both the current and the next stop's "Must know" items show
+- [x] In airplane mode, a trip opened before shows every instruction
+- [x] Ticks made without a connection are saved when the connection returns
+- [x] The right "next" item shows after crossing a time zone
+- [x] On a moving day, both the current and the next stop's "Must know" items show
 
 ## Phase 3: share one trip
 
