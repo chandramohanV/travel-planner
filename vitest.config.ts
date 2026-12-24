@@ -10,6 +10,8 @@ export default defineConfig(async () => {
       cloudflareTest({
         // Compatibility date and D1 binding come from the Worker's own configuration.
         wrangler: { configPath: './wrangler.jsonc' },
+        // The AI binding would otherwise connect to Cloudflare; tests use a fake.
+        remoteBindings: false,
         miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
       }),
     ],

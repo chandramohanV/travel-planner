@@ -4,6 +4,7 @@ import { scheduleStops } from '../../../shared/dates';
 import { formatRange, plural } from '../../../shared/format';
 import type { Stop, Trip } from '../../../shared/trip';
 import { tripTiming } from '../../../shared/tripView';
+import { BookingImportLink } from '../components/BookingImportLink';
 import { ActionBar } from '../components/BottomBar';
 import { DestinationBoard } from '../components/DestinationBoard';
 import { Icon } from '../components/Icon';
@@ -100,6 +101,7 @@ export function StopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
       {access === 'owner' && isOneStop && <TripMap trip={trip} />}
       <StayRow stop={stop} />
       <InstructionList instructions={stop.instructions} tripId={trip.id} basePath={basePath} />
+      {isOneStop && <BookingImportLink trip={trip} />}
       {access === 'owner' && (
         <Link className="text-link" to={`${basePath}/lists`}>
           Lists: add one or save these instructions

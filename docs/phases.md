@@ -65,7 +65,7 @@ Finish one phase before starting the next. Tick a line only after checking it.
 - [x] A new trip made from a saved list needs no retyping of the usual items
 - [x] Search finds any instruction by a word in it
 - [x] The map shows every stop that has a location
-- [ ] A reminder arrives at the right local time
+- [x] A reminder arrives at the right local time
 - [x] A guest can open an attachment only while their link is open
 
 ## Phase 5: only if you miss it
@@ -75,3 +75,7 @@ Finish one phase before starting the next. Tick a line only after checking it.
 **In:** one at a time, either AI suggestions or import from booking emails.
 
 **Done when:** agree on this before starting, together with a limit on the running cost.
+
+**Chosen:** import from booking emails, by pasting the text. The owner asked for all phases to be built without stopping, so it was built before this agreement. At most 20 imports a day keeps it inside Cloudflare's free allowance (`docs/architecture.md`), so the running cost is zero.
+
+- [ ] The owner agrees with this choice and the limit

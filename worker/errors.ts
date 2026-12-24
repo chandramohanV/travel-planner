@@ -10,6 +10,7 @@ const STATUS_BY_CODE = {
   too_many_attempts: 429,
   internal: 500,
   lookup_failed: 502,
+  import_failed: 502,
 } as const;
 
 export type ErrorCode = keyof typeof STATUS_BY_CODE;

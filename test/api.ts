@@ -37,6 +37,7 @@ export async function resetDatabase(): Promise<void> {
     'instruction_lists',
     'push_subscriptions',
     'job_state',
+    'import_counts',
   ];
   await env.DB.batch(tables.map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
   const { objects } = await env.FILES.list();

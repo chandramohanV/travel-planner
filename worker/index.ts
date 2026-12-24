@@ -6,6 +6,7 @@ import { authenticate, refuseOtherSites } from './auth/middleware';
 import type { AppEnv, Dependencies, Env } from './env';
 import { ApiError, errorResponse } from './errors';
 import { attachmentRoutes } from './routes/attachments';
+import { bookingImportRoutes } from './routes/bookingImport';
 import { exportRoutes } from './routes/export';
 import { guestRoutes } from './routes/guest';
 import { instructionRoutes } from './routes/instructions';
@@ -49,6 +50,7 @@ export function createApp(dependencies: Dependencies) {
   app.route('/trips', shareLinkRoutes());
   app.route('/trips', stopListRoutes());
   app.route('/trips', attachmentRoutes());
+  app.route('/trips', bookingImportRoutes());
   app.route('/lists', listRoutes(dependencies));
   app.route('/reminders', reminderRoutes());
   app.route('/guest', guestRoutes());

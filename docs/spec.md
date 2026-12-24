@@ -64,6 +64,15 @@ The owner uses it on a phone while travelling and on a phone or laptop while pla
 - The owner keeps the whole trip, including what guests added.
 - **Known limit:** anyone who receives a forwarded link can open it until it closes. Copies or screenshots a guest made cannot be taken back.
 
+### Import from a booking email (phase 5)
+
+- The owner pastes the text of a booking email into a trip that is not finished, and chooses "Find bookings". The app has no access to any mailbox. Guests do not get this.
+- An AI model at Cloudflare reads the text, after card and passport numbers are removed. The email is not stored.
+- The app shows up to 5 suggestions. Nothing is saved until the owner adds one; each can also be ignored.
+- The owner chooses the stop when it is not clear, can fill in an unsure date and time, and is warned about a date outside the trip.
+- Adding transport where there already is transport asks first.
+- Finding bookings needs a connection. At most 20 emails a day. The pasted text stays on screen when something fails.
+
 ## Data
 
 Names are a proposal. The relations are not.

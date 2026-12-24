@@ -9,6 +9,8 @@
     "run_worker_first": ["/api/*"],
   },
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "travel-planner-files" }],
+  // Reading booking emails (worker/booking/model.ts). Tests and e2e never call it.
+  "ai": { "binding": "AI" },
   // Every minute: reminders. Once a day: files without an attachment (DAILY_CRON in worker/scheduled.ts).
   "triggers": { "crons": ["* * * * *", "17 3 * * *"] },
   "d1_databases": [

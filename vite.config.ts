@@ -8,7 +8,11 @@ export default defineConfig({
   // Wrangler keeps local data in .wrangler/state, so `npm run db:local` and `vite dev` see the same database.
   plugins: [
     react(),
-    cloudflare({ persistState: { path: process.env.PERSIST_PATH ?? '.wrangler/state' } }),
+    cloudflare({
+      persistState: { path: process.env.PERSIST_PATH ?? '.wrangler/state' },
+      // Workers AI only exists at Cloudflare. Without this, running locally would need a sign-in there.
+      remoteBindings: false,
+    }),
     serviceWorker('app/public'),
   ],
   publicDir: 'app/public',

@@ -117,6 +117,7 @@ const ROUTES: Row[] = [
   ['POST', (t) => `${t.note}/attachments`, 'text', EDITING(400)],
   // The owner's file: no guest may delete it.
   ['DELETE', (t) => t.file, undefined, [401, 403, 403, 404]],
+  ['POST', (t) => `${t.base}/booking-suggestions`, { emailText: 'x' }, OWNER_ONLY],
   ['GET', () => '/api/lists', undefined, OWNER_ONLY],
   ['POST', () => '/api/lists', {}, OWNER_ONLY],
   ['PUT', (t) => `/api/lists/${t.listId}`, {}, OWNER_ONLY],
