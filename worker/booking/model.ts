@@ -1,4 +1,5 @@
 // Asks a Workers AI model what bookings an email holds. The email is data and the answer is untrusted.
+import { MAX_EMAIL_LENGTH } from '../../shared/bookingImport';
 import { ApiError } from '../errors';
 
 /**
@@ -9,6 +10,8 @@ import { ApiError } from '../errors';
 export const BOOKING_MODEL = '@cf/zai-org/glm-4.7-flash';
 export const MAX_OUTPUT_TOKENS = 2000;
 const TIMEOUT_MS = 30_000;
+/** With the 50 stops a trip can have, this bounds the prompt, and so the cost (docs/architecture.md). */
+export const MAX_SENT_NAME_LENGTH = 60;
 
 /** The part of the Workers AI binding that is used, so that tests can stand in for it. */
 export type TextModel = { run: (model: string, input: Record<string, unknown>) => Promise<unknown> };
@@ -57,10 +60,11 @@ numbers and passport numbers.`;
 /** The markers are random, so that the email cannot end its own block. */
 function userMessage(email: string, placeNames: string[]): string {
   const marker = `EMAIL-${crypto.randomUUID()}`;
-  return `The trip's places: ${JSON.stringify(placeNames)}
+  const places = [...new Set(placeNames.map((name) => name.slice(0, MAX_SENT_NAME_LENGTH)))];
+  return `The trip's places: ${JSON.stringify(places)}
 The email is between the two ${marker} lines.
 ${marker}
-${email}
+${email.slice(0, MAX_EMAIL_LENGTH)}
 ${marker}`;
 }
 

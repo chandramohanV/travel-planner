@@ -41,18 +41,29 @@ function words(name: string): string {
   return ` ${plain.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 }
 
+/**
+ * The stops called this. Without an exact name, a name that holds the other as whole words counts, but
+ * only when it can be one place: "New York" may not become the stop "York" when both are in the trip.
+ */
+function stopsNamed(stops: ScheduledStop[], place: string): ScheduledStop[] {
+  const wanted = words(place);
+  if (wanted.trim() === '') return [];
+  const exact = stops.filter((stop) => words(stop.name) === wanted);
+  if (exact.length > 0) return exact;
+  const partial = stops.filter((stop) => {
+    const name = words(stop.name);
+    return name.trim() !== '' && (name.includes(wanted) || wanted.includes(name));
+  });
+  return new Set(partial.map((stop) => words(stop.name))).size === 1 ? partial : [];
+}
+
 /** The stop with this name. When the trip visits it more than once, the date has to decide. */
 function matchStop(
   stops: ScheduledStop[],
   place: string | null | undefined,
   fitsDate: (stop: ScheduledStop) => boolean,
 ): ScheduledStop | null {
-  const wanted = words(place ?? '');
-  if (wanted.trim() === '') return null;
-  const named = stops.filter((stop) => {
-    const name = words(stop.name);
-    return name.trim() !== '' && (name.includes(wanted) || wanted.includes(name));
-  });
+  const named = stopsNamed(stops, place ?? '');
   const matches = named.length > 1 ? named.filter(fitsDate) : named;
   return matches.length === 1 ? (matches[0] ?? null) : null;
 }
@@ -122,7 +133,7 @@ function toSuggestion(answer: Answer, stops: ScheduledStop[]): BookingSuggestion
   if (!text) return undefined;
   const detail = cleanText(answer.detail, MAX_DETAIL_LENGTH) || null;
   const when = whenOf(answer);
-  const { date, time, at } = when;
+  const { date, at } = when;
   const first = stops[0];
   const last = stops.at(-1);
   const outsideTrip = Boolean(date && first && last && (date < first.arrival || date > last.departure));
@@ -134,8 +145,7 @@ function toSuggestion(answer: Answer, stops: ScheduledStop[]): BookingSuggestion
       answer.place,
       (stop) => date !== null && date >= stop.arrival && date <= stop.departure,
     ) ?? undefined;
-  const checkTime = at === null && (date !== null || time !== null);
-  return instructionSuggestion(found, stop, momentOf(date, stop), checkTime);
+  return instructionSuggestion(found, stop, momentOf(date, stop), at === null);
 }
 
 function titleOf(suggestion: BookingSuggestion): string {

@@ -2,7 +2,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DAILY_IMPORT_LIMIT, MAX_EMAIL_LENGTH, type BookingSuggestions } from '../shared/bookingImport';
 import { redactSensitive } from '../shared/redact';
-import { BOOKING_MODEL, MAX_OUTPUT_TOKENS, type TextModel } from '../worker/booking/model';
+import {
+  BOOKING_MODEL,
+  MAX_OUTPUT_TOKENS,
+  MAX_SENT_NAME_LENGTH,
+  type TextModel,
+} from '../worker/booking/model';
 import { call, errorOf, readJson, resetDatabase, signedInClient, signIn, testEnv } from './api';
 
 beforeEach(resetDatabase);
@@ -219,6 +224,45 @@ describe('the call to the model', () => {
   });
 });
 
+describe('what else is sent and matched', () => {
+  it('cuts long stop names in the prompt', async () => {
+    const { newTrip } = await signedInClient();
+    const trip = await newTrip('x'.repeat(200));
+    const run = answering({ suggestions: [] });
+    await call('POST', `/api/trips/${trip.id}/booking-suggestions`, {
+      cookie: await signIn(),
+      body: { emailText: 'Your booking' },
+      env: { ...testEnv, AI: { run } },
+    });
+    const messages = run.mock.calls[0]?.[1].messages as { content: string }[];
+    expect(messages[1]?.content).toContain(`["${'x'.repeat(MAX_SENT_NAME_LENGTH)}"]`);
+  });
+
+  it('asks to check the time when neither date nor time was found', async () => {
+    const { suggest } = await setup();
+    const [found] = await suggest(booking({ date: null, time: null }));
+    expect(found).toMatchObject({ date: null, checkTime: true });
+  });
+
+  it.each([
+    ['York', 'York'],
+    ['New York', 'New York'],
+    ['New York City', null],
+    ['York Minster', 'York'],
+  ])('matches the place "%s" to the stop %s', async (place, expected) => {
+    const { newTrip } = await signedInClient();
+    const trip = await newTrip('York', 'New York');
+    const response = await call('POST', `/api/trips/${trip.id}/booking-suggestions`, {
+      cookie: await signIn(),
+      body: { emailText: 'Your booking' },
+      env: { ...testEnv, AI: { run: answering({ suggestions: [booking({ place })] }) } },
+    });
+    const [found] = (await readJson<BookingSuggestions>(response)).suggestions;
+    const stopId = trip.stops.find((stop) => stop.name === expected)?.id ?? null;
+    expect(found).toMatchObject({ stopId });
+  });
+});
+
 describe('the daily limit', () => {
   it('counts failed and parallel imports, and starts again the next UTC day', async () => {
     const { importEmail } = await setup();
@@ -247,6 +291,44 @@ describe('redaction', () => {
     },
   );
 
+  it.each([
+    '4111.1111.1111.1111',
+    '4111\u20131111\u20131111\u20131111',
+    '4111\u00a01111\u00a01111\u00a01111',
+    '4111 1111\n1111 1111',
+    '4111\n1111\n1111\n1111',
+    '3056 930902 5904',
+    '6011000990139424',
+  ])('removes the card written as %j', (card) => {
+    expect(redactSensitive(`Paid with ${card}.`)).toBe('Paid with [removed].');
+  });
+
+  it('keeps every pair of dates in a month', () => {
+    const days = Array.from({ length: 31 }, (_, i) => `2027-05-${String(i + 1).padStart(2, '0')}`);
+    for (const from of days) {
+      for (const to of days) {
+        for (const text of [`${from} ${to}`, `${from} - ${to}`, `${from}\n${to}`]) {
+          expect(redactSensitive(text)).toBe(text);
+        }
+      }
+    }
+  });
+
+  it.each([
+    ['digits in pairs', '1 '.repeat(MAX_EMAIL_LENGTH / 2)],
+    ['one long number', '1'.repeat(MAX_EMAIL_LENGTH)],
+    ['dashes', '-'.repeat(MAX_EMAIL_LENGTH)],
+    ['dashes after a label', `passport${'-'.repeat(MAX_EMAIL_LENGTH - 8)}`],
+    ['groups of four', '4111 '.repeat(MAX_EMAIL_LENGTH / 5)],
+  ])('is quick for %s', (_case, text) => {
+    // The Workers clock stands still while code runs, unless something is awaited.
+    const started = Date.now();
+    redactSensitive(text);
+    return new Promise<void>((resolve) => setTimeout(resolve)).then(() =>
+      expect(Date.now() - started).toBeLessThan(50),
+    );
+  });
+
   it('finds a card number next to other numbers', () => {
     expect(redactSensitive('12 4111 1111 1111 1111 2027')).toBe('12 [removed] 2027');
   });
@@ -262,6 +344,9 @@ describe('redaction', () => {
     ['Passaporto n. YA1234567', 'Passaporto n. [removed]'],
     ['Documento de identidad: 12345678Z', 'Documento de identidad: [removed]'],
     ['Passport / ID number: NL 123456', 'Passport / ID number: [removed]'],
+    ['Passport numbers: A1234567, B7654321', 'Passport numbers: [removed], [removed]'],
+    ['Passport: Jane Doe X1234567', 'Passport: Jane Doe [removed]'],
+    ['Passport no. / expiry: X1234567', 'Passport no. / expiry: [removed]'],
   ])('removes the document number in "%s"', (text, expected) => {
     expect(redactSensitive(text)).toBe(expected);
   });
@@ -270,6 +355,15 @@ describe('redaction', () => {
     'Booking reference: ABC123XYZ, order 1234567890123',
     'Passport required. Booking reference: AB12CD34',
     'Phone +39 06 1234 5678, flight KL1234 on 2027-05-01 at 10:10',
+    'Bring your passport. 12-05-2027',
+    'Bring your passport. Booking AB12345',
+    'Passport expiry: 12-05-2027',
+    'Passport valid until 2027-05-12',
+    'Passport: needed for flight KL1234',
+    'Passport check 12 May 2027',
+    'Total EUR 1.234,56 and 12 345.00, call +31 (0)20 123 45 67',
+    'E-ticket 0742412345679, train ticket 1234-5678-9012, PNR 6X7Y8Z',
+    '4111 1111-1111 1111',
   ])('keeps "%s"', (text) => {
     expect(redactSensitive(text)).toBe(text);
   });

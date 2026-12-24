@@ -17,6 +17,18 @@ type TransportSuggestion = Extract<BookingSuggestion, { kind: 'transport' }>;
 const findTransport = (trip: Trip | undefined, { fromStopId, toStopId }: TransportSuggestion) =>
   trip?.transports.find((t) => t.fromStopId === fromStopId && t.toStopId === toStopId);
 
+/** Searching the same email again finds what was added before. */
+function isInTrip(trip: Trip, suggestion: BookingSuggestion, stopId: string): boolean {
+  if (suggestion.kind === 'transport') {
+    const found = findTransport(trip, suggestion);
+    const { note, departsAt } = suggestion.transport;
+    return found?.note === note && found.departsAt === departsAt;
+  }
+  const { text, at = null } = suggestion.instruction;
+  const stop = trip.stops.find((other) => other.id === stopId);
+  return stop?.instructions.some((item) => item.text === text && item.at === at) ?? false;
+}
+
 export function BookingSuggestionCard({ trip, suggestion }: { trip: Trip; suggestion: BookingSuggestion }) {
   const { replaceTrip } = useTrips();
   const headingId = useId();
@@ -48,7 +60,9 @@ export function BookingSuggestionCard({ trip, suggestion }: { trip: Trip; sugges
   const addedNote = isInstruction
     ? `Added to ${stopName(stopId)}.`
     : `Added ${modeWord(suggestion.transport.mode)} to ${stopName(stopId)}.`;
-  const hasTransport = !isInstruction && findTransport(trip, suggestion) !== undefined;
+  const isAlreadyThere = isInTrip(trip, suggestion, stopId);
+  const hasOtherTransport =
+    !isAlreadyThere && !isInstruction && findTransport(trip, suggestion) !== undefined;
 
   function added(changed: Trip) {
     replaceTrip(changed);
@@ -111,7 +125,8 @@ export function BookingSuggestionCard({ trip, suggestion }: { trip: Trip; sugges
       ) : (
         <>
           {suggestion.outsideTrip && <p className="booking-card__warning">This date is outside your trip.</p>}
-          {hasTransport && (
+          {isAlreadyThere && <p className="booking-card__warning">Already in this trip.</p>}
+          {hasOtherTransport && (
             <p className="booking-card__warning">
               There is already transport here. You are asked before it is replaced.
             </p>

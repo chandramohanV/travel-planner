@@ -107,6 +107,23 @@ test('adds an instruction and transport, and ignores the rest', async ({ page })
   expect(saved.transports).toMatchObject([{ mode: 'train', note: 'Coach 4' }]);
 });
 
+test('marks what the trip already has when the email is searched again', async ({ page }) => {
+  const trip = await italy(page);
+  await findBookings(page, trip, [hotel(stopId(trip, 2)), train(trip)]);
+  const hotelCard = card(page, 'Check in at Hotel Sol');
+  const trainCard = card(page, 'Journey from Rome to Florence');
+  await hotelCard.getByRole('button', { name: 'Add to Venice' }).click();
+  await trainCard.getByRole('button', { name: 'Add train to Florence' }).click();
+  await expect(trainCard.getByText('Added train to Florence.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Find bookings' }).click();
+  await expect(hotelCard.getByText('Already in this trip.')).toBeVisible();
+  await expect(trainCard.getByText('Already in this trip.')).toBeVisible();
+  await hotelCard.getByRole('button', { name: 'Add to Venice' }).click();
+  await expect(hotelCard.getByText('Added to Venice.')).toBeVisible();
+  expect((await savedTrip(page, trip)).stops[2]?.instructions).toHaveLength(2);
+});
+
 test('asks for the stop and the time when they are unsure', async ({ page }) => {
   const trip = await italy(page);
   await findBookings(page, trip, [{ ...hotel(null), checkTime: true, outsideTrip: true }]);
