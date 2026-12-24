@@ -16,7 +16,7 @@ const TICKET_NEEDS_HTTPS = 'Use a link that starts with https.';
 
 export function TransportScreen({ trip, from, to }: { trip: Trip; from: Stop; to: Stop }) {
   const navigate = useScreenNavigate();
-  const { replaceTrip } = useTrips();
+  const { access, replaceTrip } = useTrips();
   const transport = trip.transports.find((t) => t.fromStopId === from.id && t.toStopId === to.id);
   const [values, setValues] = useState({
     mode: transport?.mode ?? ('train' as TransportMode),
@@ -121,7 +121,7 @@ export function TransportScreen({ trip, from, to }: { trip: Trip; from: Stop; to
           Save transport
         </button>
       </form>
-      {transport && (
+      {access === 'owner' && transport && (
         <DeleteButton
           label="Delete transport"
           title="Delete this transport?"

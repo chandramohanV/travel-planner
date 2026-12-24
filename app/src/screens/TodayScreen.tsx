@@ -109,7 +109,7 @@ function Day({ view }: { view: TodayView }) {
   return (
     <Page
       title="Today"
-      isBoardHeader
+      headerClass="page__header--board"
       header={
         <>
           <p className="today__date">Today, {formatLongWeekday(date)}</p>

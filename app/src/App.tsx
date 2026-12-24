@@ -7,8 +7,8 @@ import { api } from './api/endpoints';
 import { ConnectionNotice } from './components/ConnectionNotice';
 import { Page, PageTitle } from './components/Page';
 import { SaveError } from './components/SaveError';
-import { clearDevice } from './offline/store';
-import { tellOtherTabs } from './offline/tabs';
+import { ownerDevice, saveTrips } from './offline/owner';
+import { useReconnect } from './offline/useReconnect';
 import { useRetry } from './offline/useRetry';
 import { useTicks } from './offline/useTicks';
 import { SignIn } from './screens/SignIn';
@@ -37,30 +37,12 @@ function LoadProblem({ error, onRetry }: { error: ApiError; onRetry: () => void 
   );
 }
 
-/** Sends waiting ticks and fetches the trips again when a connection may be back. */
-function useReconnect(send: () => Promise<void>, load: () => Promise<void>, isUnreachable: boolean) {
-  useEffect(() => {
-    const reconnect = async () => {
-      if (document.visibilityState !== 'visible') return;
-      await send();
-      if (isUnreachable) await load();
-    };
-    const listener = () => void reconnect();
-    window.addEventListener('online', listener);
-    document.addEventListener('visibilitychange', listener);
-    return () => {
-      window.removeEventListener('online', listener);
-      document.removeEventListener('visibilitychange', listener);
-    };
-  }, [send, load, isUnreachable]);
-}
-
 export function App() {
   const { session, load, replaceTrip, removeTrip, endSession } = useSession();
-  const { pending, tickError, setDone, send, forget } = useTicks(replaceTrip);
+  const { pending, tickError, setDone, send, forget } = useTicks(ownerDevice, replaceTrip);
   const current = session.status === 'signedIn' ? session : null;
   const isOnline = useIsOnline();
-  const isSavedOnPhone = useSavedCopy(current?.trips ?? null, current?.fromPhone ?? null);
+  const isSavedOnPhone = useSavedCopy(current?.trips ?? null, current?.fromPhone ?? null, saveTrips);
   const loads = current?.loads;
   const trips = useMemo(() => overlayTicks(current?.trips ?? [], pending), [current?.trips, pending]);
 
@@ -76,8 +58,8 @@ export function App() {
     endSession();
     forget();
     // Clearing only fails where storage does not work, and then nothing was stored.
-    await clearDevice().catch(() => undefined);
-    tellOtherTabs({ type: 'signedOut' });
+    await ownerDevice.clear().catch(() => undefined);
+    ownerDevice.tellOtherTabs({ type: 'signedOut' });
     return result;
   }, [endSession, forget]);
 
@@ -93,6 +75,7 @@ export function App() {
 
   const { isExpired, isUnreachable } = session;
   const store: TripsStore = {
+    access: 'owner',
     trips,
     replaceTrip,
     removeTrip,

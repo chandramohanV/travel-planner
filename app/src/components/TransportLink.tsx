@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { formatDateTime, formatWeekday } from '../../../shared/format';
 import type { Stop, Transport, Trip } from '../../../shared/trip';
 import { fitsRoute } from '../../../shared/tripView';
+import { useTrips } from '../state/trips';
 import { Icon } from './Icon';
 import { MODE_LABELS } from './labels';
 import { TransportProblem } from './TransportProblem';
@@ -39,20 +40,26 @@ type TransportLinkProps = { trip: Trip; from: Stop; to: Stop; departure: string 
 export function TransportLink({ trip, from, to, departure }: TransportLinkProps) {
   const transport = trip.transports.find((t) => t.fromStopId === from.id && t.toStopId === to.id);
   const path = transportPath(trip.id, from.id, to.id);
+  const canEdit = useTrips().access !== 'view';
+  const summary = transport && <TransportSummary transport={transport} departure={departure} />;
 
   return (
     <div className="connector">
       <span className="connector__icon">{transport && <Icon name={transport.mode} size={22} />}</span>
-      {!transport && (
+      {!transport && canEdit && (
         <Link className="text-link" to={path}>
           Add transport<span className="visually-hidden">{` from ${from.name} to ${to.name}`}</span>
         </Link>
       )}
       {transport && fitsRoute(trip, transport) && (
         <>
-          <Link className="connector__text" to={path}>
-            <TransportSummary transport={transport} departure={departure} />
-          </Link>
+          {canEdit ? (
+            <Link className="connector__text" to={path}>
+              {summary}
+            </Link>
+          ) : (
+            <div className="connector__text">{summary}</div>
+          )}
           <TicketLink url={transport.ticketUrl} />
         </>
       )}

@@ -42,6 +42,12 @@ const SHAPES = {
       <path d="M10 13l1.5 1.5L14.5 11" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </>
+  ),
   other: <path d="M5 12h14M14 7l5 5-5 5" />,
 };
 

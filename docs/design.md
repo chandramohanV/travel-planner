@@ -67,6 +67,12 @@ Later parts stay out of the app until their phase.
 | Filled-in trip per phase | `Final1.html` to `Final5.html` | 1 to 5 | |
 | Filled-in single destination | `FinalSingle.html` | 4 | |
 
+Built differently from the drawings in phase 3:
+
+- The closed page gives no closing date, because the spec says a guest sees only that the trip has ended.
+- Share uses labelled fields for the name and the role, shows a new link once with "Copy link" and "Share link", and asks before it stops sharing.
+- The guest page also shows the place to stay, transport, "Add a stop" and, during the trip, the way to Today. With several stops the main button names the stop it adds to.
+
 Not drawn yet: sign-in, export, editing a stop or transport, deleting, empty lists, errors, and the laptop layout. Phase 1 needs them. Follow the same components.
 
 ## Inspiration

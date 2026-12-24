@@ -8,6 +8,7 @@ import { EditTripScreen } from './screens/EditTripScreen';
 import { InstructionScreen } from './screens/InstructionScreen';
 import { NewTripScreen } from './screens/NewTripScreen';
 import { NotFound } from './screens/NotFound';
+import { ShareScreen } from './screens/ShareScreen';
 import { StopScreen } from './screens/StopScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { TransportScreen } from './screens/TransportScreen';
@@ -62,13 +63,43 @@ function Transport() {
   );
 }
 
+/** What the owner and every guest can open. */
+export const readingRoutes = (
+  <>
+    <Route path="/today" element={<TodayScreen />} />
+    <Route
+      path="/trips/:tripId/stops/:stopId"
+      element={<WithStop>{(trip, stop) => <StopScreen trip={trip} stop={stop} />}</WithStop>}
+    />
+  </>
+);
+
+/** The screens that change a trip; a guest gets them only with a link that may edit. */
+export const editingRoutes = (
+  <>
+    <Route
+      path="/trips/:tripId/add-stop"
+      element={<WithTrip>{(trip) => <AddStopScreen trip={trip} />}</WithTrip>}
+    />
+    <Route
+      path="/trips/:tripId/stops/:stopId/edit"
+      element={<WithStop>{(trip, stop) => <EditStopScreen trip={trip} stop={stop} />}</WithStop>}
+    />
+    <Route
+      path="/trips/:tripId/stops/:stopId/instructions/new"
+      element={<WithStop>{(trip, stop) => <InstructionScreen trip={trip} stop={stop} />}</WithStop>}
+    />
+    <Route path="/trips/:tripId/stops/:stopId/instructions/:instructionId" element={<EditInstruction />} />
+    <Route path="/trips/:tripId/transport/:fromStopId/:toStopId" element={<Transport />} />
+  </>
+);
+
 export function TripRoutes() {
   const { pathname } = useLocation();
   // Keyed by address, so every screen starts fresh and takes focus.
   return (
     <Routes key={pathname}>
       <Route path="/" element={<TripsScreen />} />
-      <Route path="/today" element={<TodayScreen />} />
       <Route path="/new" element={<NewTripScreen />} />
       <Route path="/trips/:tripId" element={<WithTrip>{(trip) => <TripScreen trip={trip} />}</WithTrip>} />
       <Route
@@ -76,23 +107,11 @@ export function TripRoutes() {
         element={<WithTrip>{(trip) => <EditTripScreen trip={trip} />}</WithTrip>}
       />
       <Route
-        path="/trips/:tripId/add-stop"
-        element={<WithTrip>{(trip) => <AddStopScreen trip={trip} />}</WithTrip>}
+        path="/trips/:tripId/share"
+        element={<WithTrip>{(trip) => <ShareScreen trip={trip} />}</WithTrip>}
       />
-      <Route
-        path="/trips/:tripId/stops/:stopId"
-        element={<WithStop>{(trip, stop) => <StopScreen trip={trip} stop={stop} />}</WithStop>}
-      />
-      <Route
-        path="/trips/:tripId/stops/:stopId/edit"
-        element={<WithStop>{(trip, stop) => <EditStopScreen trip={trip} stop={stop} />}</WithStop>}
-      />
-      <Route
-        path="/trips/:tripId/stops/:stopId/instructions/new"
-        element={<WithStop>{(trip, stop) => <InstructionScreen trip={trip} stop={stop} />}</WithStop>}
-      />
-      <Route path="/trips/:tripId/stops/:stopId/instructions/:instructionId" element={<EditInstruction />} />
-      <Route path="/trips/:tripId/transport/:fromStopId/:toStopId" element={<Transport />} />
+      {readingRoutes}
+      {editingRoutes}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

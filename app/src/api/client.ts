@@ -1,9 +1,11 @@
 // The one place that talks to the server. Expected failures come back as results, never as exceptions.
+import { GUEST_SCHEME } from '../../../shared/share';
 export type ApiError = { code: string; message: string; field?: string };
 export type Result<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export const NOT_SIGNED_IN = 'not_signed_in';
+const LINK_CLOSED = 'link_closed';
 /** A weak signal can leave a request hanging; reading and ticking are safe to give up on and repeat. */
 const PATIENCE_MS = 8000;
 const UNREACHABLE: ApiError = {
@@ -17,6 +19,30 @@ const signedOutListeners = new Set<() => void>();
 export function onSignedOut(listener: () => void): () => void {
   signedOutListeners.add(listener);
   return () => void signedOutListeners.delete(listener);
+}
+
+const linkClosedListeners = new Set<(error: ApiError) => void>();
+
+export function onLinkClosed(listener: (error: ApiError) => void): () => void {
+  linkClosedListeners.add(listener);
+  return () => void linkClosedListeners.delete(listener);
+}
+
+/**
+ * A tab is one person for as long as it is open: the owner, known by the session cookie, or the guest of
+ * one link. A guest's requests carry the token and never the cookie.
+ */
+let guestToken: string | null = null;
+
+export function actAsGuest(token: string): void {
+  guestToken = token;
+}
+
+function headersFor(body: unknown): HeadersInit {
+  return {
+    ...(body !== undefined && { 'Content-Type': 'application/json' }),
+    ...(guestToken && { Authorization: `${GUEST_SCHEME} ${guestToken}` }),
+  };
 }
 
 function isErrorBody(body: unknown): body is { error: ApiError } {
@@ -36,7 +62,8 @@ export async function request<T>(
   try {
     response = await fetch(path, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: headersFor(body),
+      credentials: guestToken ? 'omit' : 'same-origin',
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: isRepeatable ? AbortSignal.timeout(PATIENCE_MS) : undefined,
     });
@@ -49,5 +76,6 @@ export async function request<T>(
   if (response.ok) return { ok: true, data: payload as T };
   const error = isErrorBody(payload) ? payload.error : UNEXPECTED;
   if (error.code === NOT_SIGNED_IN) signedOutListeners.forEach((listener) => listener());
+  if (error.code === LINK_CLOSED) linkClosedListeners.forEach((listener) => listener(error));
   return { ok: false, error };
 }

@@ -1,7 +1,5 @@
 // What the device itself knows: the time, the connection, and whether the trips are stored on it.
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { Trip } from '../../../shared/trip';
-import { saveTrips } from '../offline/store';
 
 const CLOCK_TICK_MS = 30_000;
 
@@ -44,22 +42,29 @@ function useIsAppStored(): boolean {
   return isStored;
 }
 
-/** Stores the trips whenever they change. `alreadyStored` is the list that was read from storage. */
-export function useSavedCopy(trips: Trip[] | null, alreadyStored: Trip[] | null): boolean {
-  const [stored, setStored] = useState<Trip[] | null>(null);
+/**
+ * Stores what is shown whenever it changes. `alreadyStored` is what was read from storage, and `save` must
+ * stay the same function between renders.
+ */
+export function useSavedCopy<T>(
+  value: T | null,
+  alreadyStored: T | null,
+  save: (value: T) => Promise<void>,
+): boolean {
+  const [stored, setStored] = useState<T | null>(null);
   const isAppStored = useIsAppStored();
 
   useEffect(() => {
-    if (!trips || trips === alreadyStored) return;
-    saveTrips(trips).then(
+    if (!value || value === alreadyStored) return;
+    save(value).then(
       () => {
-        setStored(trips);
+        setStored(() => value);
         // Asks the browser not to clear this when space runs low.
         void navigator.storage?.persist?.();
       },
       () => setStored(null),
     );
-  }, [trips, alreadyStored]);
+  }, [value, alreadyStored, save]);
 
-  return isAppStored && trips !== null && (trips === stored || trips === alreadyStored);
+  return isAppStored && value !== null && (value === stored || value === alreadyStored);
 }
