@@ -17,10 +17,12 @@ type PlaceInputProps = {
   onAdd?: () => void;
   label: string;
   placeholder: string;
+  /** False while there is nothing to look up, such as an unchanged name. */
+  isLookingUp?: boolean;
 };
 
-export function PlaceInput({ value, onChange, onPick, onAdd, label, placeholder }: PlaceInputProps) {
-  const places = usePlaces(value);
+export function PlaceInput({ value, onChange, onPick, onAdd, label, placeholder, ...rest }: PlaceInputProps) {
+  const places = usePlaces((rest.isLookingUp ?? true) ? value : '');
 
   return (
     <div className="place-input">

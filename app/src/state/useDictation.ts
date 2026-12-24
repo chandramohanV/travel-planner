@@ -1,5 +1,7 @@
 // One dictation at a time with the browser's speech recognition, on computers that have no keyboard mic.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
+import { beginSession, finishDictation, isDictating } from './dictationSession';
 
 type SpeechResults = ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
 
@@ -56,50 +58,67 @@ export function useDictation(onSpoken: (words: string) => void) {
   const [isListening, setIsListening] = useState(false);
   const [interim, setInterim] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const active = useRef<Recognition | null>(null);
+  const own = useRef<Recognition | null>(null);
+  const isShown = useRef(true);
   const deliver = useRef(onSpoken);
   useEffect(() => {
     deliver.current = onSpoken;
   });
 
-  const stop = useCallback(() => active.current?.stop(), []);
+  const stop = useCallback(() => own.current?.stop(), []);
 
-  const start = useCallback(() => {
+  const listen = useCallback(() => {
     const Engine = findRecognition();
-    if (!Engine) return;
+    if (!Engine || !isShown.current) return;
     const recognition = new Engine();
     let spoken = '';
+    let finish: () => void = () => undefined;
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    const end = () => {
+      if (own.current !== recognition) return;
+      own.current = null;
+      // In the field before whoever waits for the end, such as a save, goes on.
+      flushSync(() => {
+        setIsListening(false);
+        setInterim('');
+        if (spoken) deliver.current(spoken);
+      });
+      finish();
+    };
     recognition.lang = navigator.language;
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.onresult = ({ results }) => {
       const heard = Array.from(results);
-      const words = (isFinal: boolean) =>
-        heard
-          .filter((result) => result.isFinal === isFinal)
-          .map((result) => result[0]?.transcript.trim())
-          .join(' ');
-      spoken = words(true);
-      setInterim(words(false));
+      const words = (from: typeof heard) => from.map((result) => result[0]?.transcript.trim()).join(' ');
+      // Words the browser has not settled yet are kept too, so that stopping loses nothing.
+      spoken = words(heard);
+      setInterim(words(heard.filter((result) => !result.isFinal)));
     };
     recognition.onerror = ({ error }) => {
       if (error !== 'aborted') setProblem(PROBLEMS[error] ?? OTHER_PROBLEM);
     };
-    recognition.onend = () => {
-      active.current = null;
-      setIsListening(false);
-      setInterim('');
-      if (spoken) deliver.current(spoken);
-    };
+    recognition.onend = end;
     setProblem(null);
     try {
       recognition.start();
     } catch {
       return setProblem(OTHER_PROBLEM);
     }
-    active.current = recognition;
+    own.current = recognition;
     setIsListening(true);
+    const giveUp = () => {
+      recognition.abort();
+      end();
+    };
+    beginSession({ stop: () => recognition.stop(), giveUp, done });
   }, []);
+
+  /** Another field that is listening is stopped first and keeps its words. */
+  const start = useCallback(() => {
+    if (isDictating()) void finishDictation().then(listen);
+    else listen();
+  }, [listen]);
 
   useEffect(() => {
     if (!isListening) return;
@@ -112,15 +131,17 @@ export function useDictation(onSpoken: (words: string) => void) {
     return () => document.removeEventListener('keydown', onKey);
   }, [isListening, stop]);
 
-  useEffect(
-    () => () => {
-      const recognition = active.current;
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+      // Its field is gone, so there is nowhere to put words; the session only has to end.
+      const recognition = own.current;
       if (!recognition) return;
-      recognition.onend = null;
+      deliver.current = () => undefined;
       recognition.abort();
-    },
-    [],
-  );
+    };
+  }, []);
 
   return { isListening, interim, problem, toggle: isListening ? stop : start };
 }

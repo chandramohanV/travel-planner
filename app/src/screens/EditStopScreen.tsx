@@ -8,6 +8,7 @@ import { api } from '../api/endpoints';
 import { DeleteStopButton } from '../components/DeleteStopButton';
 import { Field } from '../components/Field';
 import { NightsStepper } from '../components/NightsStepper';
+import { PlaceInput, type Destination } from '../components/PlaceInput';
 import { BackLink, Page, PageTitle } from '../components/Page';
 import { SaveError } from '../components/SaveError';
 import { SetLocation } from '../components/SetLocation';
@@ -52,6 +53,12 @@ function MoveButtons({ trip, stop }: { trip: Trip; stop: Stop }) {
   );
 }
 
+/** A new name is another town: without a place picked for it, the old location would be wrong. */
+function locationChange(name: string, stop: Stop, picked: Destination | null) {
+  if (picked) return { latitude: picked.latitude ?? null, longitude: picked.longitude ?? null };
+  return name === stop.name ? {} : { latitude: null, longitude: null };
+}
+
 export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
   const navigate = useScreenNavigate();
   const { access, replaceTrip } = useTrips();
@@ -67,6 +74,7 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
   });
   const [errors, setErrors] = useState<{ name?: string; stayMapUrl?: string }>({});
   const { busy, error, save } = useSave();
+  const [picked, setPicked] = useState<Destination | null>(null);
   const isOneStop = trip.stops.length === 1;
   const stopPath = isOneStop ? `/trips/${trip.id}` : `/trips/${trip.id}/stops/${stop.id}`;
 
@@ -86,6 +94,7 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
     if (problems.name || problems.stayMapUrl) return;
     const changes = {
       name,
+      ...locationChange(name, stop, picked),
       nights: values.nights,
       timeZone: values.timeZone,
       stayName: values.stayName.trim() || null,
@@ -106,18 +115,32 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
     <Page title={`Edit ${stop.name}`} header={<BackLink to={stopPath} label={stop.name} />}>
       <PageTitle>Edit {stop.name}</PageTitle>
       <form className="form" onSubmit={submit} noValidate>
-        <Field label="Destination" error={errors.name}>
-          {(props) => (
-            <SpeechInput
-              {...props}
-              type="text"
-              maxLength={200}
-              value={values.name}
-              speechLabel="destination"
-              onValue={(value) => set('name', value)}
-            />
+        <div className="field">
+          <span aria-hidden="true">Destination</span>
+          <PlaceInput
+            label="Destination"
+            placeholder="Destination"
+            value={values.name}
+            isLookingUp={values.name !== stop.name && !picked}
+            onChange={(name) => {
+              setPicked(null);
+              set('name', name);
+            }}
+            onPick={(place) => {
+              setPicked(place);
+              setValues((current) => ({
+                ...current,
+                name: place.name,
+                timeZone: place.timeZone ?? current.timeZone,
+              }));
+            }}
+          />
+          {errors.name && (
+            <p className="field__error" role="alert">
+              {errors.name}
+            </p>
           )}
-        </Field>
+        </div>
         <SetLocation trip={trip} stop={stop} />
         <div className="inline-field">
           <span aria-hidden="true">Nights</span>
@@ -126,7 +149,7 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
         <Field label="Time zone">
           {(props) => (
             <select {...props} value={values.timeZone} onChange={(e) => set('timeZone', e.target.value)}>
-              {timeZoneChoices(stop.timeZone).map((zone) => (
+              {timeZoneChoices(values.timeZone).map((zone) => (
                 <option key={zone}>{zone}</option>
               ))}
             </select>

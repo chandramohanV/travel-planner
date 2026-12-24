@@ -24,7 +24,8 @@ function Result({ trip, stop, instruction }: SearchResult) {
 
 export function Search({ trips, label }: { trips: Trip[]; label: string }) {
   const [query, setQuery] = useState('');
-  const results = searchTrips(trips, query);
+  const { results, isCapped } = searchTrips(trips, query);
+  const count = isCapped ? `First ${results.length} results` : `${results.length} found`;
   return (
     <search className="group">
       <SpeechInput
@@ -40,7 +41,7 @@ export function Search({ trips, label }: { trips: Trip[]; label: string }) {
       {query.trim() && (
         <>
           <p className="quiet" role="status">
-            {results.length === 0 ? 'Nothing found.' : `${results.length} found`}
+            {results.length === 0 ? 'Nothing found.' : count}
           </p>
           <ul className="list" aria-label="Search results">
             {results.map((result) => (

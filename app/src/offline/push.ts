@@ -2,6 +2,9 @@
 import { api } from '../api/endpoints';
 
 export type PushState = 'unsupported' | 'needsInstall' | 'blocked' | 'off' | 'on';
+export type PushStatus = { state: PushState; problem?: string };
+
+const READY_LIMIT_MS = 5000;
 
 /** On an iPhone or iPad, only an app on the home screen can receive notifications. */
 function isAppleTouchBrowser(): boolean {
@@ -15,22 +18,34 @@ async function registration(): Promise<ServiceWorkerRegistration | undefined> {
   if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) {
     return undefined;
   }
-  return navigator.serviceWorker.getRegistration();
+  // On a first visit the service worker is still being installed.
+  const tooLate = new Promise<undefined>((resolve) => setTimeout(resolve, READY_LIMIT_MS));
+  return Promise.race([navigator.serviceWorker.ready, tooLate]);
 }
 
 async function subscription(): Promise<PushSubscription | null> {
   return (await (await registration())?.pushManager.getSubscription()) ?? null;
 }
 
-export async function readPushState(): Promise<PushState> {
-  if (isAppleTouchBrowser()) return 'needsInstall';
-  if (!(await registration())) return 'unsupported';
-  if (Notification.permission === 'denied') return 'blocked';
-  const held = await subscription();
-  if (!held || Notification.permission !== 'granted') return 'off';
+/** Tells the server about a subscription; one it refuses is given up again. */
+async function register(created: PushSubscription): Promise<PushStatus> {
+  const stored = await api.subscribe(created.toJSON());
+  if (stored.ok) return { state: 'on' };
+  // Without a connection nothing was refused, and the server may well have it already.
+  if (stored.error.code === 'unreachable') return { state: 'on', problem: stored.error.message };
+  await created.unsubscribe();
+  return { state: 'off', problem: stored.error.message };
+}
+
+export async function readPushState(): Promise<PushStatus> {
+  if (isAppleTouchBrowser()) return { state: 'needsInstall' };
+  const worker = await registration();
+  if (!worker) return { state: 'unsupported' };
+  if (Notification.permission === 'denied') return { state: 'blocked' };
+  const held = await worker.pushManager.getSubscription();
+  if (!held || Notification.permission !== 'granted') return { state: 'off' };
   // The server drops subscriptions that stop working, so it is told again about one that is here.
-  await api.subscribe(held.toJSON());
-  return 'on';
+  return register(held);
 }
 
 function decodeKey(key: string): Uint8Array<ArrayBuffer> {
@@ -39,7 +54,7 @@ function decodeKey(key: string): Uint8Array<ArrayBuffer> {
 }
 
 /** Call straight from a tap: browsers only then ask for permission. */
-export async function turnPushOn(publicKey: string): Promise<{ state: PushState; problem?: string }> {
+export async function turnPushOn(publicKey: string): Promise<PushStatus> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return { state: permission === 'denied' ? 'blocked' : 'off' };
   try {
@@ -48,10 +63,12 @@ export async function turnPushOn(publicKey: string): Promise<{ state: PushState;
       userVisibleOnly: true,
       applicationServerKey: decodeKey(publicKey),
     });
-    const stored = await api.subscribe(created.toJSON());
-    if (stored.ok) return { state: 'on' };
-    await created.unsubscribe();
-    return { state: 'off', problem: stored.error.message };
+    const status = await register(created);
+    if (status.state === 'on' && status.problem) {
+      await created.unsubscribe();
+      return { state: 'off', problem: status.problem };
+    }
+    return status;
   } catch {
     return {
       state: 'off',

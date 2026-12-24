@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { ReminderConfig } from '../../../shared/reminders';
 import { api } from '../api/endpoints';
-import { readPushState, turnPushOff, turnPushOn, type PushState } from '../offline/push';
+import { readPushState, turnPushOff, turnPushOn, type PushState, type PushStatus } from '../offline/push';
 
 const EXPLANATIONS: Record<PushState, string> = {
   on: 'Reminders are on for this device.',
@@ -21,14 +21,17 @@ export function DeviceReminders() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void readPushState().then(setState);
+    void readPushState().then((status) => {
+      setState(status.state);
+      if (status.problem) setProblem(status.problem);
+    });
     void api.reminderConfig().then((result) => {
       if (result.ok) setConfig(result.data);
       else setProblem(result.error.message);
     });
   }, []);
 
-  async function change(action: () => Promise<{ state: PushState; problem?: string }>) {
+  async function change(action: () => Promise<PushStatus>) {
     setBusy(true);
     const outcome = await action();
     setBusy(false);
@@ -38,7 +41,7 @@ export function DeviceReminders() {
 
   async function off() {
     await turnPushOff();
-    return { state: await readPushState() };
+    return readPushState();
   }
 
   if (!state) return null;

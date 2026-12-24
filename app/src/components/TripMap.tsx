@@ -1,6 +1,7 @@
 // The stops of a trip on a map, a route link to Google Maps, and the stops that still need a location.
 import { Component, lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
-import { directionsUrl, locationOf } from '../../../shared/directions';
+import { directions, locationOf } from '../../../shared/directions';
+import { plural } from '../../../shared/format';
 import type { Trip } from '../../../shared/trip';
 import { useTrips } from '../state/trips';
 import { Icon } from './Icon';
@@ -62,16 +63,22 @@ export function TripMap({ trip }: { trip: Trip }) {
     return location ? [{ number: index + 1, name: stop.name, ...location }] : [];
   });
   const missing = trip.stops.filter((stop) => !locationOf(stop));
-  const route = directionsUrl(trip.stops);
+  const route = directions(trip.stops);
 
   return (
     <section className="card trip-map" aria-label="Map">
       {points.length > 0 && <LocatedStops points={points} />}
       {route && (
-        <a className="text-link trip-map__route" href={route} target="_blank" rel="noopener noreferrer">
+        <a className="text-link trip-map__route" href={route.url} target="_blank" rel="noopener noreferrer">
           <Icon name="pin" size={20} />
           <span>Open in Google Maps</span>
         </a>
+      )}
+      {route && route.leftOut > 0 && (
+        <p className="quiet">
+          The Google Maps route leaves out {plural(route.leftOut, 'stop')}: it takes a limited number of
+          places.
+        </p>
       )}
       {access !== 'view' && !isOffline && missing.length > 0 && (
         <ul className="list trip-map__missing">

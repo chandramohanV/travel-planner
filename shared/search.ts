@@ -21,9 +21,12 @@ function wordsOf(query: string): string[] {
  * Every typed word has to be found. An instruction is listed when at least one of them is in its own text
  * or detail; a stop when its name, place to stay or trip name hold them all.
  */
-export function searchTrips(trips: readonly Trip[], query: string): SearchResult[] {
+export function searchTrips(
+  trips: readonly Trip[],
+  query: string,
+): { results: SearchResult[]; isCapped: boolean } {
   const words = wordsOf(query);
-  if (words.length === 0) return [];
+  if (words.length === 0) return { results: [], isCapped: false };
   const results: SearchResult[] = [];
   for (const trip of trips) {
     for (const stop of trip.stops) {
@@ -38,5 +41,5 @@ export function searchTrips(trips: readonly Trip[], query: string): SearchResult
       }
     }
   }
-  return results.slice(0, MAX_SEARCH_RESULTS);
+  return { results: results.slice(0, MAX_SEARCH_RESULTS), isCapped: results.length > MAX_SEARCH_RESULTS };
 }

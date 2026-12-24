@@ -8,21 +8,25 @@ import { addInstruction, checkScreen, createTrip, expect, stop, test, unique } f
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/test';
 
 /** A push service of our own: nothing is asked of the browser maker. */
-async function fakePush(page: Page, answer: NotificationPermission) {
+async function fakePush(page: Page, answer: NotificationPermission, isSubscribed = false) {
   await page.addInitScript(
-    ([permission, endpoint]) => {
-      let asked: NotificationPermission = 'default';
+    ([permission, endpoint, subscribed]) => {
+      let asked: NotificationPermission = subscribed ? 'granted' : 'default';
       let held: unknown = null;
+      const create = () => {
+        const toJSON = () => ({ endpoint, keys: { p256dh: 'key', auth: 'auth' } });
+        return { endpoint, toJSON, unsubscribe: () => Promise.resolve(!(held = null)) };
+      };
+      if (subscribed) held = create();
       Object.defineProperty(Notification, 'permission', { get: () => asked });
       Notification.requestPermission = () => Promise.resolve((asked = permission as NotificationPermission));
       PushManager.prototype.getSubscription = () => Promise.resolve(held as PushSubscription | null);
       PushManager.prototype.subscribe = () => {
-        const toJSON = () => ({ endpoint, keys: { p256dh: 'key', auth: 'auth' } });
-        held = { endpoint, toJSON, unsubscribe: () => Promise.resolve(!(held = null)) };
+        held = create();
         return Promise.resolve(held as PushSubscription);
       };
     },
-    [answer, ENDPOINT],
+    [answer, ENDPOINT, isSubscribed] as const,
   );
   await page.route('**/api/reminders/config', (route) =>
     route.fulfill({ json: { enabled: true, publicKey: 'BPub' } }),
@@ -57,6 +61,29 @@ test('a reminder is set for a local time and notifications are turned on by a ta
   await expect(page.getByText('Reminder set')).toBeVisible();
   const saved = (await (await page.request.get(`/api/trips/${trip.id}`)).json()) as Trip;
   expect(saved.stops[0]?.instructions[0]?.reminder).toEqual({ kind: 'at', at: '2047-04-10T11:30' });
+});
+
+test('a subscription the server refuses is given up, with its message', async ({ page }) => {
+  await fakePush(page, 'granted', true);
+  await page.route('**/api/reminders/subscriptions', (route) =>
+    route.fulfill({ status: 400, json: { error: { code: 'invalid', message: 'Not supported here.' } } }),
+  );
+  const { path } = await newInstruction(page);
+  await page.goto(path);
+  await page.getByLabel('Remind me', { exact: true }).selectOption('When I arrive');
+  await expect(page.getByText('Not supported here.')).toBeVisible();
+  await expect(page.getByText('Reminders are off for this device.')).toBeVisible();
+});
+
+test('a service worker that is still installing is waited for', async ({ page }) => {
+  await fakePush(page, 'granted');
+  await page.addInitScript(() => {
+    navigator.serviceWorker.getRegistration = () => Promise.resolve(undefined);
+  });
+  const { path } = await newInstruction(page);
+  await page.goto(path);
+  await page.getByLabel('Remind me', { exact: true }).selectOption('When I arrive');
+  await expect(page.getByText('Reminders are off for this device.')).toBeVisible();
 });
 
 test('refused notifications are explained', async ({ page }) => {

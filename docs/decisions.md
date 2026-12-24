@@ -40,6 +40,9 @@ The owner asked for all phases to be built without stopping, with questions at t
 | A link allows 120 changes and place lookups in 10 minutes, and a stop holds 200 instructions | A forwarded link cannot fill the database |
 
 The microphone uses the browser's own speech recognition. The browser's maker (Google for Chrome) may process the audio on its servers; this app never receives or stores audio.
+| The map uses OpenStreetMap, not a Google map | No key, no billing account and no cost. "Open in Google Maps" is one tap away. |
+| Photos and files are kept in private Cloudflare R2 storage: 10 MB a file, 10 files an instruction, 5 GB in all, 100 MB for each guest link | Stays inside the free 10 GB |
+| Reminders are web push notifications, for the owner only | No extra service. On an iPhone the app has to be on the home screen. |
 
 ### Why Cloudflare
 
@@ -54,6 +57,4 @@ One person's trips should stay far below this.
 
 | Question | Phase |
 |---|---|
-| Google Cloud key and billing account for the map inside the page. Google lists the Maps Embed API at no charge. | 4 |
-| Where to store attachments, and the largest file allowed | 4 |
 | Whether phase 5 is needed at all | 5 |

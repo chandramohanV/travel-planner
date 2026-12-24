@@ -16,10 +16,13 @@ async function fakeSpeech(page: Page) {
       start() {
         (window as unknown as { speech: Recognition }).speech = this;
       }
+      // The browser reports the end a moment later.
       stop() {
-        this.onend?.();
+        setTimeout(() => this.onend?.());
       }
-      abort() {}
+      abort() {
+        this.stop();
+      }
     }
     Object.assign(window, { SpeechRecognition: Recognition, webkitSpeechRecognition: Recognition });
   });
@@ -30,6 +33,13 @@ const say = (page: Page, words: string) =>
     const { speech } = window as unknown as Speaking;
     speech.onresult({ results: [Object.assign([{ transcript }], { isFinal: true })] });
     speech.onend();
+  }, words);
+
+/** Words heard while the browser is still listening. */
+const hear = (page: Page, words: string) =>
+  page.evaluate((transcript) => {
+    const { speech } = window as unknown as Speaking;
+    speech.onresult({ results: [Object.assign([{ transcript }], { isFinal: false })] });
   }, words);
 
 const mic = (page: Page, field: string) => page.getByRole('button', { name: `Dictate ${field}` });
@@ -78,6 +88,36 @@ test.describe('on a computer', () => {
     // Only the two free-text fields; not the link or the date.
     await expect(anyMic(page)).toHaveCount(2);
     await checkScreen(page, 'Instruction with mic');
+  });
+
+  test('one field listens at a time, and saving keeps what is still being heard', async ({ page }) => {
+    await fakeSpeech(page);
+    const trip = await newTrip(page);
+    await page.goto(`/trips/${trip.id}/stops/${trip.stops[0]?.id}/instructions/new`);
+    await mic(page, 'instruction').click();
+    await hear(page, 'collect the key');
+    await mic(page, 'detail').click();
+    await expect(mic(page, 'instruction')).toHaveAttribute('aria-pressed', 'false');
+    await expect(mic(page, 'detail')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('textbox', { name: 'What do you need to remember?' })).toHaveValue(
+      'collect the key',
+    );
+    await hear(page, 'at the desk');
+    await page.getByRole('button', { name: 'Save instruction' }).click();
+    await expect(page.getByRole('link', { name: 'collect the key at the desk' })).toBeVisible();
+
+    await page.goto(`/trips/${trip.id}/edit`);
+    const name = page.getByRole('textbox', { name: 'Trip name' });
+    await name.fill('Spring');
+    await mic(page, 'trip name').click();
+    await hear(page, 'break');
+    // As a person would: click behind the text, then press Enter.
+    await name.click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    const savedName = async () =>
+      ((await (await page.request.get(`/api/trips/${trip.id}`)).json()) as { name: string }).name;
+    await expect.poll(savedName).toBe('Spring break');
   });
 
   test('typed text stays when permission is refused or the words do not fit', async ({ page }) => {

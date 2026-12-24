@@ -365,6 +365,7 @@
 }
 
 .field > label,
+.field > span,
 .inline-field,
 .choices legend {
   font-weight: 600;

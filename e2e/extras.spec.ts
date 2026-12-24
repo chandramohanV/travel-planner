@@ -1,7 +1,7 @@
 // Faster planning: saved lists, copying a trip, search and the map.
 import type { Page } from '@playwright/test';
 import type { NewStop, Trip } from '../shared/trip';
-import { addInstruction, checkScreen, createTrip, expect, stop, test, unique } from './fixtures';
+import { addInstruction, checkScreen, createTrip, expect, PIXEL, stop, test, unique } from './fixtures';
 
 const rome = { ...stop('Rome'), latitude: 41.9, longitude: 12.5 };
 const venice = { ...stop('Venice'), latitude: 45.44, longitude: 12.33 };
@@ -107,6 +107,49 @@ test('the map shows every located stop, and the others can be given a location',
   await page.getByRole('button', { name: 'Florence Tuscany, Italy' }).click();
   await expect(map.locator('.map__marker')).toHaveText(['1', '2', '3']);
   await checkScreen(page, 'Trip with map');
+});
+
+test('renaming a stop takes it off the map unless a place is picked', async ({ page }) => {
+  const trip = await plannedTrip(page, [rome, venice]);
+  const porto = { name: 'Porto', region: '', country: 'Portugal', timeZone: 'Europe/Lisbon' };
+  await page.route('**/api/places?q=Porto', (route) =>
+    route.fulfill({ json: { places: [{ ...porto, latitude: 41.15, longitude: -8.61 }] } }),
+  );
+  const located = async () => {
+    const saved = (await (await page.request.get(`/api/trips/${trip.id}`)).json()) as Trip;
+    return saved.stops.map((item) => item.latitude);
+  };
+  await page.goto(`${stopPath(trip)}/edit`);
+  await page.getByRole('textbox', { name: 'Destination' }).fill('Milan');
+  await page.getByRole('button', { name: 'Save stop' }).click();
+  await expect.poll(located).toEqual([null, venice.latitude]);
+
+  await page.goto(`${stopPath(trip, 1)}/edit`);
+  await page.getByRole('textbox', { name: 'Destination' }).fill('Porto');
+  await page.getByRole('button', { name: 'Porto Portugal' }).click();
+  await page.getByRole('button', { name: 'Save stop' }).click();
+  await expect.poll(located).toEqual([null, 41.15]);
+});
+
+test('guests see the map, and only those who may edit can set a location', async ({ page, browser }) => {
+  const trip = await plannedTrip(page, [rome, stop('Florence')]);
+  for (const role of ['view', 'edit']) {
+    const response = await page.request.post(`/api/trips/${trip.id}/share-links`, {
+      data: { guestName: role, role },
+    });
+    const { token } = (await response.json()) as { token: string };
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const guest = await context.newPage();
+    await guest.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ contentType: 'image/png', body: PIXEL }),
+    );
+    await guest.goto(`/g#${token}`);
+    await expect(guest.locator('.map__marker')).toHaveText('1');
+    const setLocation = guest.getByRole('button', { name: 'Set location of Florence' });
+    await expect(setLocation).toHaveCount(role === 'edit' ? 1 : 0);
+    await checkScreen(guest, `Guest map, ${role}`);
+    await context.close();
+  }
 });
 
 test('without a connection the map gives way to the list of places', async ({ page, context }) => {

@@ -16,16 +16,18 @@ function placeOf(stop: Stop): string {
 }
 
 /** A route through the stops in order, or the one place when there is only one. */
-export function directionsUrl(stops: readonly Stop[]): string | null {
+export function directions(stops: readonly Stop[]): { url: string; leftOut: number } | null {
   const places = stops.map(placeOf);
   const origin = places[0];
   const destination = places.at(-1);
   if (origin === undefined || destination === undefined) return null;
   if (places.length === 1) {
-    return `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: origin })}`;
+    const search = new URLSearchParams({ api: '1', query: origin });
+    return { url: `https://www.google.com/maps/search/?${search}`, leftOut: 0 };
   }
-  const between = places.slice(1, -1).slice(0, MAX_WAYPOINTS);
+  const middle = places.slice(1, -1);
+  const between = middle.slice(0, MAX_WAYPOINTS);
   const query = new URLSearchParams({ api: '1', origin, destination });
   if (between.length > 0) query.set('waypoints', between.join('|'));
-  return `https://www.google.com/maps/dir/?${query}`;
+  return { url: `https://www.google.com/maps/dir/?${query}`, leftOut: middle.length - between.length };
 }
