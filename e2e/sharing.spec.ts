@@ -87,7 +87,7 @@ test('the owner creates a view and an edit link, each shown once', async ({ page
   const trip = await sharedTrip(page);
   await page.goto(`/trips/${trip.id}`);
   await page.getByRole('link', { name: 'Share', exact: true }).click();
-  await expect(page.getByText('All links close on Tue 14 April')).toBeVisible();
+  await expect(page.getByText('All links close at the end of Tue 14 April')).toBeVisible();
 
   const urls: string[] = [];
   for (const [name, role] of [
@@ -102,10 +102,15 @@ test('the owner creates a view and an edit link, each shown once', async ({ page
     await page.getByRole('button', { name: 'Create link' }).click();
     const field = page.getByRole('textbox', { name: `Link for ${name}` });
     await expect(field).toHaveValue(/\/g#[\w-]{43}$/);
-    await expect(page.getByText('it cannot be shown again')).toBeVisible();
+    await expect(page.getByText('it cannot be shown again').first()).toBeVisible();
     urls.push(await field.inputValue());
   }
+  // A second link does not take away one that may not be copied yet.
+  await expect(page.getByRole('textbox', { name: /Link for/ })).toHaveCount(2);
   await checkAccessible(page, 'Share this trip');
+  await page.getByRole('button', { name: 'Done, hide the link' }).first().click();
+  await expect(page.getByRole('textbox', { name: 'Link for Anna' })).toHaveValue(urls[0] ?? '');
+  await expect(page.getByRole('textbox', { name: /Link for/ })).toHaveCount(1);
   await page.reload();
   await expect(page.getByText('Anna')).toBeVisible();
   await expect(page.getByRole('textbox', { name: /Link for/ })).toHaveCount(0);
@@ -221,6 +226,29 @@ test('stopping one person leaves the other, and removes the saved copy', async (
   await expect(tomPage.getByText('Pick up the keys')).toBeVisible();
 });
 
+test('a stopped link leaves the list even when the list cannot be reloaded', async ({ page }) => {
+  const trip = await sharedTrip(page);
+  await createLink(page, trip, 'Anna', 'edit');
+  await page.goto(`/trips/${trip.id}/share`);
+  const stopAnna = page.getByRole('button', { name: 'Stop sharing with Anna' });
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: 'Stop sharing' });
+
+  const failure = { status: 500, json: { error: { code: 'internal', message: 'Not stopped. Try again.' } } };
+  await page.route('**/share-links/*', (route) => route.fulfill(failure));
+  await stopAnna.click();
+  await confirm.click();
+  await expect(dialog.getByText('Not stopped. Try again.')).toBeVisible();
+
+  await page.unroute('**/share-links/*');
+  await page.route('**/share-links', (route) => route.abort());
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(stopAnna).toHaveCount(0);
+  await expect(page.getByText('Stopped sharing with Anna')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Who has a link' })).toBeFocused();
+});
+
 test('after the last day nothing of the trip is left for the guest', async ({ page, browser }) => {
   const trip = await sharedTrip(page);
   const { token, url } = await createLink(page, trip, 'Anna', 'edit');
@@ -319,13 +347,25 @@ test('the owner and a guest in one browser are not mixed', async ({ page, contex
   await page.goto(`/trips/${own.id}`);
   await expect(page.getByText(SAVED)).toBeVisible();
 
+  expect(await context.cookies()).not.toEqual([]);
   const guest = await context.newPage();
+  const sent: Promise<Record<string, string>>[] = [];
+  guest.on('response', (response) => {
+    if (response.url().includes('/api/')) sent.push(response.request().allHeaders());
+  });
   await guest.goto(url);
   await expect(guest.getByText('Shared with you, Tom')).toBeVisible();
   await expect(guest.getByText(own.name)).toHaveCount(0);
   // The owner's cookie is there, but the guest's requests stay a guest's.
   await guest.reload();
+  await expect(guest.getByText('Shared with you, Tom')).toBeVisible();
   await expect(guest.getByRole('checkbox')).toHaveCount(0);
+  const headers = await Promise.all(sent);
+  expect(headers.length).toBeGreaterThan(0);
+  for (const header of headers) {
+    expect(header.authorization).toMatch(/^Guest /);
+    expect(header).not.toHaveProperty('cookie');
+  }
 
   await page.reload();
   await expect(page.getByRole('link', { name: 'Add a stop' })).toBeVisible();

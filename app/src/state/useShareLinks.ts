@@ -18,5 +18,11 @@ export function useShareLinks(tripId: string) {
   );
   useEffect(() => void load(), [load]);
 
-  return { links, error, load };
+  /** For a link the server has just stopped, so that it leaves the list even if reloading fails. */
+  const forget = useCallback(
+    (linkId: string) => setLinks((current) => current?.filter((link) => link.id !== linkId) ?? null),
+    [],
+  );
+
+  return { links, error, load, forget };
 }

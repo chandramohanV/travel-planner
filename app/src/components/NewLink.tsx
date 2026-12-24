@@ -1,5 +1,5 @@
 // A link that was just made. This is the only time it can be shown.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 type NewLinkProps = { guestName: string; url: string; until: string; tripName: string; onDone: () => void };
 
@@ -8,6 +8,7 @@ const NOT_COPIED = 'Copying did not work. Select the link and copy it yourself.'
 
 export function NewLink({ guestName, url, until, tripName, onDone }: NewLinkProps) {
   const [copyNote, setCopyNote] = useState('');
+  const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const canShare = typeof navigator.share === 'function';
 
@@ -29,13 +30,13 @@ export function NewLink({ guestName, url, until, tripName, onDone }: NewLinkProp
   }
 
   return (
-    <section className="card new-link" aria-labelledby="new-link">
-      <h2 id="new-link" className="group__title" tabIndex={-1} ref={heading}>
+    <section className="card new-link" aria-labelledby={headingId}>
+      <h2 id={headingId} className="group__title" tabIndex={-1} ref={heading}>
         Link for {guestName}
       </h2>
       <p>
         Send it now: it cannot be shown again. Anyone who gets this link can open the trip until it closes at
-        midnight on {until}.
+        the end of {until}.
       </p>
       <input
         type="text"
