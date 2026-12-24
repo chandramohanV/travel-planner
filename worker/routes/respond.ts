@@ -15,7 +15,7 @@ export async function changeTrip(
   const principal = c.get('principal');
   const linkId = principal.kind === 'guest' ? principal.linkId : undefined;
   if (changes.length > 0 && tripId) {
-    await writeToTrip(c.env.DB, { tripId, now: c.get('requestedAt'), statements: changes, linkId });
+    await writeToTrip(c.env.DB, { tripId, now: c.get('clock'), statements: changes, linkId });
   }
   return accessTrip(c);
 }

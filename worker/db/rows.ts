@@ -39,7 +39,11 @@ export function selectList(table: string, columns: Columns): string {
 export type TripRow = Omit<Trip, 'stops' | 'transports'>;
 export type StopRow = Omit<Stop, 'instructions'> & { tripId: string };
 export type TransportRow = Omit<Transport, 'booked'> & { booked: number; tripId: string };
-export type InstructionRow = Omit<Instruction, 'mustKnow' | 'done'> & { mustKnow: number; done: number };
+export type InstructionRow = Omit<Instruction, 'mustKnow' | 'done' | 'isMine'> & {
+  mustKnow: number;
+  done: number;
+  addedByLinkId: string | null;
+};
 
 function withoutTripId<T extends { tripId: string }>(row: T): Omit<T, 'tripId'> {
   const copy: Omit<T, 'tripId'> & { tripId?: string } = { ...row };
@@ -62,6 +66,7 @@ export function assembleTrips(
   stops: StopRow[],
   transports: TransportRow[],
   instructions: InstructionRow[],
+  viewerLinkId?: string,
 ): Trip[] {
   const instructionsByStop = groupBy(instructions, (row) => row.stopId);
   const stopsByTrip = groupBy(stops, (row) => row.tripId);
@@ -70,10 +75,12 @@ export function assembleTrips(
     ...trip,
     stops: (stopsByTrip.get(trip.id) ?? []).map(withoutTripId).map((stop) => ({
       ...stop,
-      instructions: (instructionsByStop.get(stop.id) ?? []).map((row) => ({
+      instructions: (instructionsByStop.get(stop.id) ?? []).map(({ addedByLinkId, ...row }) => ({
         ...row,
         mustKnow: row.mustKnow === 1,
         done: row.done === 1,
+        // The link id itself stays on the server.
+        ...(viewerLinkId !== undefined && { isMine: addedByLinkId === viewerLinkId }),
       })),
     })),
     transports: (transportsByTrip.get(trip.id) ?? []).map(withoutTripId).map((transport) => ({

@@ -19,10 +19,16 @@ export async function accessTrip(c: Context<AppEnv>, tripId = c.req.param('tripI
   const principal = c.get('principal');
   const isGuest = principal.kind === 'guest';
   if (!tripId || (isGuest && tripId !== principal.tripId)) throw noSuchTrip();
-  const trip = await findTrip(c.env.DB, tripId);
+  const trip = await findTrip(c.env.DB, tripId, isGuest ? principal.linkId : undefined);
   if (!trip) throw isGuest ? linkClosed('gone') : noSuchTrip();
-  if (isGuest && (await closeLinksIfEnded(c.env.DB, trip, c.get('requestedAt')))) throw linkClosed('ended');
+  if (isGuest && (await closeLinksIfEnded(c.env.DB, trip, c.get('clock')()))) throw linkClosed('ended');
   return trip;
+}
+
+export function checkMayDelete(c: Context<AppEnv>, { isMine }: Instruction): void {
+  if (c.get('principal').kind === 'guest' && !isMine) {
+    throw new ApiError('not_allowed', 'You can only delete instructions that you added.');
+  }
 }
 
 /** The name recorded with what this person adds; null for the owner. Never taken from the request. */

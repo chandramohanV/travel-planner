@@ -17,7 +17,7 @@ import { closeLinksIfEnded, findLink, linkClosedFor } from './shareLinks';
 import { insertRow } from './statements';
 
 /** Every trip, or one. Always four queries in one round trip, however many trips there are. */
-async function queryTrips(db: D1Database, tripId?: string): Promise<Trip[]> {
+async function queryTrips(db: D1Database, tripId?: string, viewerLinkId?: string): Promise<Trip[]> {
   // Two statements rather than "?1 IS NULL OR id = ?1", which would stop the index from being used.
   const select = (columnsAndJoins: string, tripColumn: string, order: string) => {
     const filter = tripId === undefined ? '' : `WHERE ${tripColumn} = ?1`;
@@ -44,7 +44,8 @@ async function queryTrips(db: D1Database, tripId?: string): Promise<Trip[]> {
       's.position',
     ),
     select(
-      `i.id, i.stop_id AS "stopId", i.position, i.done, i.added_by AS "addedBy", ${selectList('i', INSTRUCTION_COLUMNS)}
+      `i.id, i.stop_id AS "stopId", i.position, i.done, i.added_by AS "addedBy",
+         i.added_by_link_id AS "addedByLinkId", ${selectList('i', INSTRUCTION_COLUMNS)}
        FROM instructions i JOIN stops s ON s.id = i.stop_id`,
       's.trip_id',
       'i.position',
@@ -56,6 +57,7 @@ async function queryTrips(db: D1Database, tripId?: string): Promise<Trip[]> {
     stops as StopRow[],
     transports as TransportRow[],
     instructions as InstructionRow[],
+    viewerLinkId,
   );
 }
 
@@ -63,8 +65,9 @@ export function listTrips(db: D1Database): Promise<Trip[]> {
   return queryTrips(db);
 }
 
-export async function findTrip(db: D1Database, tripId: string): Promise<Trip | undefined> {
-  const [trip] = await queryTrips(db, tripId);
+/** `viewerLinkId` marks, for a guest, which instructions their link added. */
+export async function findTrip(db: D1Database, tripId: string, viewerLinkId?: string) {
+  const [trip] = await queryTrips(db, tripId, viewerLinkId);
   return trip;
 }
 
@@ -108,7 +111,8 @@ const LINK_SHUT = 'NOT NULL constraint failed: trips.name';
 
 type TripWrite = {
   tripId: string;
-  now: Date;
+  /** Read on every attempt, after the trip: an earlier reading could judge an ended trip as open. */
+  now: () => Date;
   statements: D1PreparedStatement[];
   /** The guest's link, which must still be open at the moment of writing. */
   linkId?: string;
@@ -134,18 +138,19 @@ function guards(db: D1Database, { tripId, linkId }: TripWrite, seenUpdatedAt: st
  * before it has been judged for closing its links: if another write gets in between, it starts over.
  */
 export async function writeToTrip(db: D1Database, write: TripWrite): Promise<void> {
-  const { tripId, now, statements, linkId } = write;
-  // Always later than before, even for writes in the same millisecond: it is the trip's version.
-  const touch = db
-    .prepare(
-      `UPDATE trips SET updated_at = max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
-       WHERE id = ?`,
-    )
-    .bind(now.toISOString(), tripId);
+  const { tripId, statements, linkId } = write;
   for (let attempt = 1; ; attempt += 1) {
     const trip = await findTrip(db, tripId);
     if (!trip) return;
+    const now = write.now();
     await closeLinksIfEnded(db, trip, now);
+    // Always later than before, even for writes in the same millisecond: it is the trip's version.
+    const touch = db
+      .prepare(
+        `UPDATE trips SET updated_at = max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
+         WHERE id = ?`,
+      )
+      .bind(now.toISOString(), tripId);
     try {
       await db.batch([...guards(db, write, trip.updatedAt), ...statements, touch]);
       return;

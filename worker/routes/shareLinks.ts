@@ -12,13 +12,13 @@ export function shareLinkRoutes() {
   return new Hono<AppEnv>()
     .get('/:tripId/share-links', async (c) => {
       const trip = await accessTrip(c);
-      await closeLinksIfEnded(c.env.DB, trip, c.get('requestedAt'));
+      await closeLinksIfEnded(c.env.DB, trip, c.get('clock')());
       return c.json({ links: await listLinks(c.env.DB, trip.id) });
     })
     .post('/:tripId/share-links', async (c) => {
       const trip = await accessTrip(c);
       const input = await parseBody(c, newShareLinkSchema);
-      const now = c.get('requestedAt');
+      const now = c.get('clock')();
       if (now.getTime() >= closesAt(trip).getTime()) {
         throw new ApiError('invalid', 'This trip has ended, so a new link would not open.');
       }
@@ -28,7 +28,7 @@ export function shareLinkRoutes() {
     })
     .delete('/:tripId/share-links/:linkId', async (c) => {
       const trip = await accessTrip(c);
-      const isStopped = await stopLink(c.env.DB, trip.id, c.req.param('linkId'), c.get('requestedAt'));
+      const isStopped = await stopLink(c.env.DB, trip.id, c.req.param('linkId'), c.get('clock')());
       if (!isStopped) throw new ApiError('not_found', 'This link is not part of the trip.');
       return c.body(null, 204);
     });

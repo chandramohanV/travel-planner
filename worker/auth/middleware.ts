@@ -5,7 +5,7 @@ import { createMiddleware } from 'hono/factory';
 import { GUEST_SCHEME } from '../../shared/share';
 import type { AppEnv, Dependencies } from '../env';
 import { ApiError } from '../errors';
-import { checkGuestMayUse, resolveGuest } from './guest';
+import { checkGuestMayUse, limitGuestUse, resolveGuest } from './guest';
 import { isSessionValid, SESSION_COOKIE } from './sessions';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -36,16 +36,17 @@ async function requireOwner(c: Context<AppEnv>, now: Date): Promise<void> {
 
 export function authenticate({ now }: Dependencies) {
   return createMiddleware<AppEnv>(async (c, next) => {
-    const requestedAt = now();
-    c.set('requestedAt', requestedAt);
+    // The clock itself, not one reading: reading the body can take long enough to pass a closing time.
+    c.set('clock', now);
     const token = guestToken(c);
     // A guest header wins over an owner's cookie, so the owner trying a link sees what the guest sees.
     if (token !== undefined) {
-      const guest = await resolveGuest(c, token, requestedAt);
+      const guest = await resolveGuest(c, token, now());
       checkGuestMayUse(c, guest);
+      await limitGuestUse(c, guest, now());
       c.set('principal', guest);
     } else if (c.req.path !== OPEN_PATH) {
-      await requireOwner(c, requestedAt);
+      await requireOwner(c, now());
     }
     await next();
   });

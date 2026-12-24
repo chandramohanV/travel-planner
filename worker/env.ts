@@ -18,4 +18,4 @@ export type Dependencies = {
   now: () => Date;
 };
 
-export type AppEnv = { Bindings: Env; Variables: { principal: Principal; requestedAt: Date } };
+export type AppEnv = { Bindings: Env; Variables: { principal: Principal; clock: Dependencies['now'] } };

@@ -89,6 +89,27 @@ export async function insertLink(
   return { id, tripId, guestName, role, createdAt, status: 'open' };
 }
 
+const MAX_USES = 120;
+const USE_WINDOW_MS = 10 * 60 * 1000;
+
+/**
+ * Counts one change or lookup made through a link, in one statement. False, and nothing written, once the
+ * link has used up its window.
+ */
+export async function countLinkUse(db: D1Database, linkId: string, now: Date): Promise<boolean> {
+  const windowOver = '(window_started_at IS NULL OR window_started_at <= ?2)';
+  const result = await db
+    .prepare(
+      `UPDATE share_links SET
+         window_uses = CASE WHEN ${windowOver} THEN 1 ELSE window_uses + 1 END,
+         window_started_at = CASE WHEN ${windowOver} THEN ?3 ELSE window_started_at END
+       WHERE id = ?1 AND (${windowOver} OR window_uses < ?4)`,
+    )
+    .bind(linkId, new Date(now.getTime() - USE_WINDOW_MS).toISOString(), now.toISOString(), MAX_USES)
+    .run();
+  return result.meta.changes > 0;
+}
+
 /** False when the trip has no such link. */
 export async function stopLink(db: D1Database, tripId: string, linkId: string, now: Date): Promise<boolean> {
   const result = await db

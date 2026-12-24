@@ -2,7 +2,14 @@
 import type { Context } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import type { ShareRole } from '../../shared/share';
-import { closeLinksIfEnded, findLinkByTokenHash, isOpen, linkClosed, linkClosedFor } from '../db/shareLinks';
+import {
+  closeLinksIfEnded,
+  countLinkUse,
+  findLinkByTokenHash,
+  isOpen,
+  linkClosed,
+  linkClosedFor,
+} from '../db/shareLinks';
 import { findTrip } from '../db/trips';
 import type { AppEnv, Guest } from '../env';
 import { ApiError } from '../errors';
@@ -19,13 +26,10 @@ const MIDDLEWARE_PATH = '/api/*';
 export const GUEST_ROUTES: Readonly<Record<string, ShareRole>> = {
   'GET /api/guest': 'view',
   'GET /api/trips/:tripId': 'view',
-  'PATCH /api/trips/:tripId': 'edit',
   'POST /api/trips/:tripId/stops': 'edit',
   'PATCH /api/trips/:tripId/stops/:stopId': 'edit',
-  'DELETE /api/trips/:tripId/stops/:stopId': 'edit',
   'PUT /api/trips/:tripId/stop-order': 'edit',
   'PUT /api/trips/:tripId/transports/:fromStopId/:toStopId': 'edit',
-  'DELETE /api/trips/:tripId/transports/:fromStopId/:toStopId': 'edit',
   'POST /api/trips/:tripId/stops/:stopId/instructions': 'edit',
   'PATCH /api/trips/:tripId/instructions/:instructionId': 'edit',
   'PUT /api/trips/:tripId/instructions/:instructionId/done': 'edit',
@@ -42,10 +46,11 @@ export async function resolveGuest(c: Context<AppEnv>, token: string, now: Date)
     address: c.req.header('CF-Connecting-IP') ?? 'unknown',
     now,
   };
-  await refuseBlocked(guesser);
   const link = await findLinkByTokenHash(db, await sha256Hex(token));
-  // Only unknown tokens are counted: a guest's ordinary requests write nothing.
+  // Only unknown tokens are counted and blocked, so that guests behind a shared address are never shut out
+  // by someone else's guesses. A right token cannot be guessed: it has 256 random bits.
   if (!link) {
+    await refuseBlocked(guesser);
     await countAttempt(guesser);
     throw linkClosed('gone');
   }
@@ -55,6 +60,16 @@ export async function resolveGuest(c: Context<AppEnv>, token: string, now: Date)
   if (await closeLinksIfEnded(db, trip, now)) throw linkClosed('ended');
   const { id: linkId, tripId, role, guestName } = link;
   return { kind: 'guest', linkId, tripId, role, guestName };
+}
+
+const PLACES_PATH = '/api/places';
+
+/** Limits what a link can change or look up. Reading the trip is not counted and writes nothing. */
+export async function limitGuestUse(c: Context<AppEnv>, { linkId }: Guest, now: Date): Promise<void> {
+  const isRead = c.req.method === 'GET' && c.req.path !== PLACES_PATH;
+  if (!isRead && !(await countLinkUse(c.env.DB, linkId, now))) {
+    throw new ApiError('too_many_attempts', 'Too many changes at once. Wait 10 minutes and try again.');
+  }
 }
 
 /**

@@ -8,7 +8,7 @@ import { checkGuestMayUse, GUEST_ROUTES } from '../worker/auth/guest';
 import { writeToTrip } from '../worker/db/trips';
 import type { AppEnv } from '../worker/env';
 import { createApp } from '../worker/index';
-import { call, errorOf, readJson, resetDatabase, signIn, stopInput, testEnv } from './api';
+import { call, errorOf, ORIGIN, readJson, resetDatabase, signIn, stopInput, testEnv } from './api';
 
 // The trip runs from 1 to 5 May 2027 in Rome, so its links close at 2027-05-05T22:00Z.
 const BEFORE = '2027-04-01T12:00:00Z';
@@ -80,21 +80,22 @@ const ROUTES: Row[] = [
   ['GET', () => '/api/trips', undefined, OWNER_ONLY],
   ['POST', () => '/api/trips', {}, OWNER_ONLY],
   ['GET', (t) => t.base, undefined, [401, 200, 200, 404]],
-  ['PATCH', (t) => t.base, { name: 'New' }, EDITING(200)],
+  ['PATCH', (t) => t.base, { name: 'New' }, OWNER_ONLY],
   ['DELETE', (t) => t.base, undefined, OWNER_ONLY],
   ['GET', (t) => `${t.base}/share-links`, undefined, OWNER_ONLY],
   ['POST', (t) => `${t.base}/share-links`, { guestName: 'x', role: 'edit' }, OWNER_ONLY],
   ['DELETE', (t) => `${t.base}/share-links/${t.view.link.id}`, undefined, OWNER_ONLY],
   ['POST', (t) => `${t.base}/stops`, stopInput('Venice'), EDITING(201)],
   ['PATCH', (t) => `${t.base}/stops/${t.rome}`, { nights: 3 }, EDITING(200)],
-  ['DELETE', (t) => `${t.base}/stops/${t.rome}?confirm=true`, undefined, EDITING(200)],
+  ['DELETE', (t) => `${t.base}/stops/${t.rome}?confirm=true`, undefined, OWNER_ONLY],
   ['PUT', (t) => `${t.base}/stop-order`, 'reversed', EDITING(200)],
   ['PUT', (t) => `${t.base}/transports/${t.rome}/${t.florence}`, train, EDITING(200)],
-  ['DELETE', (t) => `${t.base}/transports/${t.rome}/${t.florence}`, undefined, EDITING(200)],
+  ['DELETE', (t) => `${t.base}/transports/${t.rome}/${t.florence}`, undefined, OWNER_ONLY],
   ['POST', (t) => `${t.base}/stops/${t.rome}/instructions`, { text: 'x' }, EDITING(201)],
   ['PATCH', (t) => t.note, { text: 'y' }, EDITING(200)],
   ['PUT', (t) => `${t.note}/done`, { done: true, changedAt: BEFORE }, EDITING(200)],
-  ['DELETE', (t) => t.note, undefined, EDITING(200)],
+  // The owner's instruction: no guest may delete it.
+  ['DELETE', (t) => t.note, undefined, [401, 403, 403, 404]],
   ['GET', () => '/api/places?q=rome', undefined, [401, 403, 200, 200]],
   ['GET', () => '/api/export?format=json', undefined, OWNER_ONLY],
   ['GET', () => '/api/unknown', undefined, OWNER_ONLY],
@@ -190,7 +191,7 @@ describe('the gate', () => {
   it('reads the role on every request', async () => {
     const trip = await sharedTrip();
     await testEnv.DB.prepare("UPDATE share_links SET role = 'view'").run();
-    expect((await guest(trip.edit.token, 'PATCH', trip.base, { name: 'x' })).status).toBe(403);
+    expect((await guest(trip.edit.token, 'PATCH', trip.note, { text: 'x' })).status).toBe(403);
   });
 });
 
@@ -219,6 +220,65 @@ describe('the guest view', () => {
     const after = await ownerTrip('GET', trip.base);
     expect(after.stops.map((stop) => stop.addedBy)).toEqual([null, null, 'Eddie']);
     expect(after.stops[0]?.instructions.map((i) => i.addedBy)).toEqual([null, 'Eddie']);
+  });
+});
+
+describe('what a guest may delete', () => {
+  it('is only what was added through the same link, even with the same name', async () => {
+    const trip = await sharedTrip();
+    const anna = await share(trip.id, 'edit', 'Anna');
+    const otherAnna = await share(trip.id, 'edit', 'Anna');
+    const path = `${trip.base}/stops/${trip.rome}/instructions`;
+    const added = await readJson<Trip>(await guest(anna.token, 'POST', path, { text: 'Mine' }));
+    const instructions = added.stops[0]?.instructions ?? [];
+    expect(instructions.map((i) => i.isMine)).toEqual([false, true]);
+    expect(JSON.stringify(added)).not.toContain(anna.link.id);
+    const mine = `${trip.base}/instructions/${instructions[1]?.id}`;
+    expect((await guest(otherAnna.token, 'DELETE', mine)).status).toBe(403);
+    expect((await guest(anna.token, 'DELETE', mine)).status).toBe(200);
+    const seenByOwner = await (await owner('GET', trip.base)).text();
+    expect(seenByOwner).not.toMatch(/isMine|LinkId/);
+  });
+});
+
+describe('limits', () => {
+  it('holds 200 instructions in a stop, also when two arrive at once', async () => {
+    const trip = await sharedTrip();
+    await testEnv.DB.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 198)
+       INSERT INTO instructions (id, stop_id, position, text, moment, must_know)
+       SELECT 'filler' || i, ?, i, 'x', 'stay', 0 FROM n`,
+    )
+      .bind(trip.rome)
+      .run();
+    const add = () =>
+      guest(trip.edit.token, 'POST', `${trip.base}/stops/${trip.rome}/instructions`, { text: 'y' });
+    const responses = await Promise.all([add(), add()]);
+    expect(responses.map((r) => r.status).sort()).toEqual([201, 400]);
+    expect((await ownerTrip('GET', trip.base)).stops[0]?.instructions).toHaveLength(200);
+  });
+
+  it('lets a link change or look up 120 times in 10 minutes, and read freely', async () => {
+    const trip = await sharedTrip();
+    const { token } = trip.edit;
+    const uses = async () =>
+      testEnv.DB.prepare('SELECT window_uses AS n FROM share_links WHERE id = ?')
+        .bind(trip.edit.link.id)
+        .first<{ n: number }>();
+    await guest(token, 'GET', trip.base);
+    expect(await uses()).toEqual({ n: 0 });
+    await guest(token, 'GET', '/api/places?q=rome');
+    expect(await uses()).toEqual({ n: 1 });
+    await testEnv.DB.prepare('UPDATE share_links SET window_uses = 119').run();
+    const change = () => guest(token, 'PATCH', trip.note, { text: 'z' });
+    expect((await change()).status).toBe(200);
+    for (const response of [await change(), await guest(token, 'GET', '/api/places?q=rome')]) {
+      expect(await errorOf(response)).toMatchObject({ status: 429, code: 'too_many_attempts' });
+    }
+    expect(await uses()).toEqual({ n: 120 });
+    expect((await guest(token, 'GET', trip.base)).status).toBe(200);
+    clock = new Date(clock.getTime() + 10 * 60 * 1000);
+    expect((await change()).status).toBe(200);
   });
 });
 
@@ -274,9 +334,11 @@ describe('closing', () => {
 
   it('gives a guest nothing back when their own change ends the trip', async () => {
     const trip = await sharedTrip();
-    const response = await guest(trip.edit.token, 'PATCH', trip.base, { startDate: '2027-01-01' });
+    // One night less in Rome ends the trip on 4 May, which has passed by then.
+    clock = new Date('2027-05-05T10:00:00Z');
+    const response = await guest(trip.edit.token, 'PATCH', `${trip.base}/stops/${trip.rome}`, { nights: 1 });
     await expectClosed(response, ENDED_MESSAGE);
-    await owner('PATCH', trip.base, { startDate: '2027-05-01' });
+    await owner('PATCH', trip.base, { startDate: '2027-06-01' });
     expect(await open(trip)).toBe(410);
   });
 
@@ -289,6 +351,24 @@ describe('closing', () => {
     expect(links.map((link) => link.status)).toEqual(['ended', 'ended']);
     const body = { guestName: 'Late', role: 'view' };
     expect((await owner('POST', `${trip.base}/share-links`, body)).status).toBe(400);
+  });
+
+  it('judges a slow change by the time it is written, not the time it arrived', async () => {
+    const trip = await sharedTrip();
+    const body = new ReadableStream(
+      {
+        pull(controller) {
+          clock = new Date(ENDED);
+          controller.enqueue(new TextEncoder().encode(JSON.stringify({ startDate: '2027-08-01' })));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const app = createApp(dependencies);
+    const init = { method: 'PATCH', headers: { Cookie: cookie }, body, duplex: 'half' };
+    expect((await app.request(`${ORIGIN}${trip.base}`, init, testEnv)).status).toBe(200);
+    await expectClosed(await guest(trip.view.token, 'GET', trip.base), ENDED_MESSAGE);
   });
 
   it('gives the neutral answer once the trip is deleted', async () => {
@@ -327,7 +407,7 @@ describe('parallel requests', () => {
     await expect(
       writeToTrip(testEnv.DB, {
         tripId: trip.id,
-        now: clock,
+        now: () => clock,
         statements: [rename],
         linkId: trip.edit.link.id,
       }),
@@ -352,7 +432,7 @@ describe('parallel requests', () => {
       },
     });
     const extend = testEnv.DB.prepare("UPDATE trips SET start_date = '2027-07-01'");
-    await writeToTrip(db, { tripId: trip.id, now: clock, statements: [extend] });
+    await writeToTrip(db, { tripId: trip.id, now: () => clock, statements: [extend] });
     expect((await ownerTrip('GET', trip.base)).startDate).toBe('2027-07-01');
     await expectClosed(await guest(trip.view.token, 'GET', trip.base), ENDED_MESSAGE);
   });
@@ -372,9 +452,9 @@ describe('tokens', () => {
     await guest(trip.view.token, 'GET', trip.base);
     expect(await rows('sign_in_attempts')).toEqual([]);
     for (let i = 0; i < 10; i += 1) expect((await guest(`wrong${i}`, 'GET', '/api/guest')).status).toBe(410);
-    for (const token of ['wrong', trip.view.token]) {
-      expect((await guest(token, 'GET', '/api/guest')).status).toBe(429);
-    }
+    expect((await guest('wrong', 'GET', '/api/guest')).status).toBe(429);
+    // Others on the same address are not shut out by those guesses.
+    expect((await guest(trip.view.token, 'GET', '/api/guest')).status).toBe(200);
     expect(await rows('sign_in_attempts')).toHaveLength(10);
   });
 

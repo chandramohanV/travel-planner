@@ -73,8 +73,9 @@ A local time that occurs twice (clocks go back) means the first one; one that do
 The app opens a link as `/g#<token>`, so the token is never part of a URL sent to the server, and sends it as `Authorization: Guest <token>`. Only its hash is stored.
 
 - **Who:** a request with that header is a guest's, even with the owner's cookie. The link and its role are read on every request.
-- **What:** guests reach only the routes listed in `worker/auth/guest.ts` (`GUEST_ROUTES`); a new route is closed to them until listed. "Can view" reads the trip. "Can edit" also changes the trip's name, start date, stops, transport and instructions, and looks up places. Another trip is `not_found`, like one that does not exist.
+- **What:** guests reach only the routes listed in `worker/auth/guest.ts` (`GUEST_ROUTES`); a new route is closed to them until listed. "Can view" reads the trip. "Can edit" also adds and changes stops and instructions, ticks, reorders stops, adds and changes transport, and looks up places. It deletes only instructions added through that same link (`isMine` in answers to a guest). It never changes the trip's name or start date, or deletes the trip, a stop or transport. Another trip is `not_found`, like one that does not exist.
 - **Closing:** at midnight after the last day, on the last stop's clocks. It is judged on every guest request and on the trip as it is before every change, then stored, so changing dates never reopens a link.
 - **Closed:** `link_closed` with no trip data: "This trip has ended." after closing, "This link no longer works." when stopped, unknown or the trip is deleted.
-- **Guessing:** unknown tokens count towards a limit of ten in 15 minutes per address. Ordinary guest requests write nothing for it.
+- **Guessing:** unknown tokens count towards a limit of ten in 15 minutes per address. A known token is never blocked by it.
+- **Limits:** a link makes at most 120 changes and place lookups in 10 minutes; reading the trip is free. A stop holds at most 200 instructions.
 - **Added by:** the server records the guest's name on the stops and instructions they add.

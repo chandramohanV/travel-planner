@@ -33,6 +33,8 @@ The owner asked for all phases to be built without stopping, with questions at t
 | The app is called "Travel planner" | Until there is a name |
 | Each phase is one pull request, merged and put live before the next one starts | Asked for by the owner |
 | Place names are looked up at Open-Meteo, to find the time zone | Free and without a key. Only the typed place name is sent, by the server. |
+| A guest who can edit cannot change the trip's name or start date, or delete stops or transport. They delete only instructions added through their own link. | The spec says guests add and change; removing the owner's things was not asked for |
+| A link allows 120 changes and place lookups in 10 minutes, and a stop holds 200 instructions | A forwarded link cannot fill the database |
 
 ### Why Cloudflare
 
