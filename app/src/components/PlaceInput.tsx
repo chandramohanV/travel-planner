@@ -1,7 +1,13 @@
 // Types a destination. Matching places may be picked to also set the time zone, but never have to be.
 import { usePlaces } from '../state/usePlaces';
+import { SpeechInput } from './SpeechField';
 
-export type Destination = { name: string; timeZone?: string };
+export type Destination = {
+  name: string;
+  timeZone?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+};
 
 type PlaceInputProps = {
   value: string;
@@ -19,14 +25,14 @@ export function PlaceInput({ value, onChange, onPick, onAdd, label, placeholder 
   return (
     <div className="place-input">
       <div className="place-input__row">
-        <input
-          type="text"
+        <SpeechInput
+          speechLabel={label.toLowerCase()}
           aria-label={label}
           placeholder={placeholder}
           value={value}
           maxLength={200}
           autoComplete="off"
-          onChange={(event) => onChange(event.target.value)}
+          onValue={onChange}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || !onAdd) return;
             event.preventDefault();

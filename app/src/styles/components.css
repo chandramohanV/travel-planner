@@ -370,7 +370,7 @@
   font-weight: 600;
 }
 
-input:not([type='checkbox'], [type='radio']),
+input:not([type='checkbox'], [type='radio'], [type='file']),
 select,
 textarea {
   width: 100%;
@@ -660,4 +660,133 @@ input[type='checkbox'] {
 .shared-with__until {
   display: block;
   font-size: var(--size-second);
+}
+
+/* Dictation */
+.speech {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 8px;
+  min-width: 0;
+}
+
+.speech > input,
+.speech > textarea {
+  flex: 1;
+  width: auto !important;
+}
+
+.speech__mic {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--control-height);
+  padding: 0;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  color: var(--action-blue);
+}
+
+.speech__mic[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--board-yellow);
+  color: var(--ink);
+}
+
+.speech__status {
+  flex-basis: 100%;
+  color: var(--grey-text);
+  font-size: var(--size-second);
+  font-weight: 600;
+}
+
+/* Files and reminders */
+.row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.row__body .row__text {
+  display: block;
+}
+
+.row__extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+}
+
+.row__chip,
+.file__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action-blue);
+  font-size: var(--size-second);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.row__chip {
+  color: var(--grey-text);
+}
+
+.file__open--offline {
+  color: var(--grey-text);
+}
+
+.file__ready {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.file > :first-child {
+  min-width: 0;
+}
+
+.file .button {
+  flex: none;
+  width: auto;
+}
+
+.upload {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.upload progress {
+  width: 100%;
+  accent-color: var(--action-blue);
+}
+
+.device-reminders {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }

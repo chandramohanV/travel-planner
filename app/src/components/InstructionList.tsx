@@ -4,6 +4,8 @@ import { useTrips } from '../state/trips';
 import { formatDateTime } from '../../../shared/format';
 import type { Instruction } from '../../../shared/trip';
 import { groupByMoment } from '../../../shared/tripView';
+import { AttachmentLink } from './Attachments';
+import { Icon } from './Icon';
 import { MOMENT_LABELS } from './labels';
 import { MapButton } from './MapButton';
 import { TypedText } from './TypedText';
@@ -13,6 +15,8 @@ type RowProps = { instruction: Instruction; tripId: string; editPath: string };
 function InstructionRow({ instruction, tripId, editPath }: RowProps) {
   const { access, setDone } = useTrips();
   const { id, text, detail, at, mustKnow, mapUrl, done, addedBy, isMine } = instruction;
+  const attachments = instruction.attachments ?? [];
+  const hasReminder = (instruction.reminder?.kind ?? 'none') !== 'none';
   const author = addedBy && `Added by ${isMine ? 'you' : addedBy}`;
   const hasNotes = mustKnow || at || detail || author;
   const canEdit = access !== 'view';
@@ -44,16 +48,31 @@ function InstructionRow({ instruction, tripId, editPath }: RowProps) {
           />
         </label>
       )}
-      {canEdit ? (
-        <Link className="row__text" to={editPath}>
-          {content}
-        </Link>
-      ) : (
-        <div className="row__text">
-          {done && <span className="visually-hidden">Done: </span>}
-          {content}
-        </div>
-      )}
+      <div className="row__body">
+        {canEdit ? (
+          <Link className="row__text" to={editPath}>
+            {content}
+          </Link>
+        ) : (
+          <div className="row__text">
+            {done && <span className="visually-hidden">Done: </span>}
+            {content}
+          </div>
+        )}
+        {(attachments.length > 0 || hasReminder) && (
+          <div className="row__extras">
+            {hasReminder && (
+              <span className="row__chip">
+                <Icon name="clock" size={16} />
+                <span>Reminder set</span>
+              </span>
+            )}
+            {attachments.map((attachment) => (
+              <AttachmentLink key={attachment.id} tripId={tripId} attachment={attachment} />
+            ))}
+          </div>
+        )}
+      </div>
       <MapButton url={mapUrl} place={text} />
     </li>
   );

@@ -39,6 +39,8 @@ The owner asked for all phases to be built without stopping, with questions at t
 | A link is shown once, right after it is made | Only its hash is stored |
 | A link allows 120 changes and place lookups in 10 minutes, and a stop holds 200 instructions | A forwarded link cannot fill the database |
 
+The microphone uses the browser's own speech recognition. The browser's maker (Google for Chrome) may process the audio on its servers; this app never receives or stores audio.
+
 ### Why Cloudflare
 
 Checked on 24 December 2026.

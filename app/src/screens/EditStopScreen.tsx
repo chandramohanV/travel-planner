@@ -1,4 +1,5 @@
 // Changing one stop: name, nights, time zone, place to stay, its place in the route, or removing it.
+import { SpeechInput, SpeechTextarea } from '../components/SpeechField';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { isGoogleMapsUrl, NOT_A_MAPS_LINK } from '../../../shared/mapsLink';
@@ -9,6 +10,7 @@ import { Field } from '../components/Field';
 import { NightsStepper } from '../components/NightsStepper';
 import { BackLink, Page, PageTitle } from '../components/Page';
 import { SaveError } from '../components/SaveError';
+import { SetLocation } from '../components/SetLocation';
 import { timeZoneChoices } from '../state/timeZones';
 import { useScreenNavigate } from '../state/useScreenNavigate';
 import { useTrips } from '../state/trips';
@@ -106,15 +108,17 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
       <form className="form" onSubmit={submit} noValidate>
         <Field label="Destination" error={errors.name}>
           {(props) => (
-            <input
+            <SpeechInput
               {...props}
               type="text"
               maxLength={200}
               value={values.name}
-              onChange={(event) => set('name', event.target.value)}
+              speechLabel="destination"
+              onValue={(value) => set('name', value)}
             />
           )}
         </Field>
+        <SetLocation trip={trip} stop={stop} />
         <div className="inline-field">
           <span aria-hidden="true">Nights</span>
           <NightsStepper place={stop.name} nights={values.nights} onChange={(n) => set('nights', n)} />
@@ -130,23 +134,25 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
         </Field>
         <Field label="Place to stay (optional)">
           {(props) => (
-            <input
+            <SpeechInput
               {...props}
               type="text"
               maxLength={200}
               value={values.stayName}
-              onChange={(event) => set('stayName', event.target.value)}
+              speechLabel="place to stay"
+              onValue={(value) => set('stayName', value)}
             />
           )}
         </Field>
         <Field label="Note about the stay (optional)">
           {(props) => (
-            <textarea
+            <SpeechTextarea
               {...props}
               rows={2}
               maxLength={2000}
               value={values.stayNote}
-              onChange={(event) => set('stayNote', event.target.value)}
+              speechLabel="note about the stay"
+              onValue={(value) => set('stayNote', value)}
             />
           )}
         </Field>

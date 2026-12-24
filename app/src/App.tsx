@@ -7,6 +7,7 @@ import { api } from './api/endpoints';
 import { ConnectionNotice } from './components/ConnectionNotice';
 import { Page, PageTitle } from './components/Page';
 import { SaveError } from './components/SaveError';
+import { forgetPush } from './offline/push';
 import { ownerDevice, saveTrips } from './offline/owner';
 import { useReconnect } from './offline/useReconnect';
 import { useRetry } from './offline/useRetry';
@@ -46,7 +47,8 @@ export function App() {
   const loads = current?.loads;
   const trips = useMemo(() => overlayTicks(current?.trips ?? [], pending), [current?.trips, pending]);
 
-  useReconnect(send, load, current?.isUnreachable ?? false);
+  // The trips are asked for again on return to the app, so that what guests added shows up.
+  useReconnect(send, load, current !== null);
   useRetry(send, current !== null && !current.isExpired && pending.length > 0);
   useEffect(() => {
     if (loads !== undefined) void send();
@@ -57,6 +59,8 @@ export function App() {
     if (!result.ok) return result;
     endSession();
     forget();
+    // Another person signing in on this device must not get these reminders.
+    await forgetPush().catch(() => undefined);
     // Clearing only fails where storage does not work, and then nothing was stored.
     await ownerDevice.clear().catch(() => undefined);
     ownerDevice.tellOtherTabs({ type: 'signedOut' });

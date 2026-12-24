@@ -9,6 +9,8 @@ import { Icon } from '../components/Icon';
 import { NowCard, SavedNote } from '../components/OnTheRoad';
 import { BackLink, Page, PageTitle } from '../components/Page';
 import { RouteLine } from '../components/RouteLine';
+import { Search } from '../components/Search';
+import { TripMap } from '../components/TripMap';
 import { FinishedSummary, SharingSummary } from '../components/SharingStatus';
 import { fitsNeighbours } from '../components/transportFit';
 import { TransportProblem } from '../components/TransportProblem';
@@ -51,9 +53,11 @@ function RouteView({ trip }: { trip: Trip }) {
           {plural(nights, 'night')}
         </p>
       </div>
+      <Search trips={[trip]} label="Search this trip" />
       <NowCard trip={trip} />
       <SavedNote />
       <SharingSummary trip={trip} />
+      <TripMap trip={trip} />
       <RouteLine trip={trip}>
         <LooseBookings trip={trip} />
         <Link className="add-stop" to={`/trips/${trip.id}/add-stop`}>
@@ -74,7 +78,11 @@ function FinishedView({ trip }: { trip: Trip }) {
         <PageTitle>{trip.name}</PageTitle>
         <p className="subtitle">Finished, {formatRange(trip.startDate, end, { year: true })}</p>
       </div>
+      <Search trips={[trip]} label="Search this trip" />
       <FinishedSummary trip={trip} />
+      <Link className="text-link" to={`/trips/${trip.id}/copy`}>
+        Copy trip
+      </Link>
       <section>
         <h2 className="section-heading">Stops</h2>
         <ul className="list">
