@@ -18,7 +18,7 @@ function givenColumns(columns: Columns, values: Record<string, Value | undefined
 
 type Insert = {
   table: string;
-  keys: Record<string, string>;
+  keys: Record<string, string | null>;
   columns: Columns;
   values: Record<string, Value | undefined>;
   /** Puts the row after its siblings: the column that groups them. */

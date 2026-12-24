@@ -5,13 +5,13 @@ import type { Instruction, Stop, Transport, Trip } from '../shared/trip';
 
 let position = 0;
 function note(text: string, extra: Partial<Instruction> = {}): Instruction {
-  const empty = { detail: null, at: null, mustKnow: false, mapUrl: null, done: false };
+  const empty = { detail: null, at: null, mustKnow: false, mapUrl: null, done: false, addedBy: null };
   position += 1;
   return { id: text, stopId: '', position, text, moment: 'arrival', ...empty, ...extra };
 }
 
 function stop(name: string, timeZone: string, instructions: Instruction[]): Stop {
-  const empty = { stayName: null, stayNote: null, stayMapUrl: null, emergencyNumber: null };
+  const empty = { stayName: null, stayNote: null, stayMapUrl: null, emergencyNumber: null, addedBy: null };
   return { id: name, position: 0, name, nights: 2, timeZone, instructions, ...empty };
 }
 

@@ -82,6 +82,8 @@ export type Instruction = z.infer<typeof instructionFields> & {
   stopId: string;
   position: number;
   done: boolean;
+  /** The name of the guest who added it; null for the owner. */
+  addedBy: string | null;
 };
 export type Transport = TransportInput & { id: string; fromStopId: string; toStopId: string };
 export type Stop = {
@@ -94,6 +96,8 @@ export type Stop = {
   stayNote: string | null;
   stayMapUrl: string | null;
   emergencyNumber: string | null;
+  /** The name of the guest who added it; null for the owner. */
+  addedBy: string | null;
   instructions: Instruction[];
 };
 /** Stop dates are never part of the stored trip: calculate them with `scheduleStops`. */

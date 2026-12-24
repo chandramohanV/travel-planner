@@ -3,14 +3,14 @@ import { Hono } from 'hono';
 import { plural } from '../../shared/format';
 import { MAX_STOPS, newStopSchema, stopChangesSchema, stopOrderSchema, type Trip } from '../../shared/trip';
 import { stopLosses } from '../../shared/tripView';
-import { accessTrip, stopOf } from '../access';
+import { accessTrip, addedBy, stopOf } from '../access';
 import { STOP_COLUMNS } from '../db/rows';
 import { updateRow } from '../db/statements';
-import { deleteStopStatements, insertStop, writeToTrip } from '../db/trips';
-import type { AppEnv, Dependencies } from '../env';
+import { deleteStopStatements, insertStop } from '../db/trips';
+import type { AppEnv } from '../env';
 import { ApiError } from '../errors';
 import { parseBody } from '../validate';
-import { saveAndRespond } from './respond';
+import { changeTrip, saveAndRespond } from './respond';
 
 const LAST_STOP = 'A trip needs at least one stop. Delete the trip instead.';
 
@@ -40,14 +40,13 @@ function checkIsEveryStopOnce(trip: Trip, stopIds: string[]): void {
   }
 }
 
-export function stopRoutes({ now }: Dependencies) {
+export function stopRoutes() {
   return new Hono<AppEnv>()
     .post('/:tripId/stops', async (c) => {
       const trip = await accessTrip(c);
       const stop = await parseBody(c, newStopSchema);
       const stopId = crypto.randomUUID();
-      await writeToTrip(c.env.DB, trip.id, now(), [insertStop(c.env.DB, trip.id, stopId, stop)]);
-      const changed = await accessTrip(c);
+      const changed = await changeTrip(c, [insertStop(c.env.DB, trip.id, stopId, stop, addedBy(c))]);
       if (!changed.stops.some(({ id }) => id === stopId)) {
         throw new ApiError('invalid', `A trip can have at most ${MAX_STOPS} stops.`);
       }
@@ -56,14 +55,13 @@ export function stopRoutes({ now }: Dependencies) {
     .patch('/:tripId/stops/:stopId', async (c) => {
       const stop = stopOf(await accessTrip(c), c.req.param('stopId'));
       const changes = await parseBody(c, stopChangesSchema);
-      return saveAndRespond(c, now(), [updateRow(c.env.DB, 'stops', stop.id, STOP_COLUMNS, changes)]);
+      return saveAndRespond(c, [updateRow(c.env.DB, 'stops', stop.id, STOP_COLUMNS, changes)]);
     })
     .delete('/:tripId/stops/:stopId', async (c) => {
       const trip = await accessTrip(c);
       const stopId = c.req.param('stopId');
       checkStopCanBeDeleted(trip, stopId, c.req.query('confirm') === 'true');
-      await writeToTrip(c.env.DB, trip.id, now(), deleteStopStatements(c.env.DB, trip.id, stopId));
-      const changed = await accessTrip(c);
+      const changed = await changeTrip(c, deleteStopStatements(c.env.DB, trip.id, stopId));
       // Still there: a parallel request removed the other stops after the check above.
       if (changed.stops.some(({ id }) => id === stopId)) throw new ApiError('invalid', LAST_STOP);
       return c.json(changed);
@@ -79,6 +77,6 @@ export function stopRoutes({ now }: Dependencies) {
           trip.id,
         ),
       );
-      return saveAndRespond(c, now(), moves);
+      return saveAndRespond(c, moves);
     });
 }

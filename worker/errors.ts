@@ -6,6 +6,7 @@ const STATUS_BY_CODE = {
   not_allowed: 403,
   not_found: 404,
   needs_confirmation: 409,
+  link_closed: 410,
   too_many_attempts: 429,
   internal: 500,
   lookup_failed: 502,
