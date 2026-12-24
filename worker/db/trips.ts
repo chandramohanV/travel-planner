@@ -151,7 +151,7 @@ export async function writeToTrip(db: D1Database, write: TripWrite): Promise<voi
       )
       .bind(now.toISOString(), tripId);
     // Exact, because the guards abort the batch if the trip is no longer the one read above.
-    const reminders = write.preview ? reminderStatements(db, trip, write.preview(trip)) : [];
+    const reminders = write.preview ? reminderStatements(db, trip, write.preview(trip), now) : [];
     try {
       await db.batch([...guards(db, write, trip.updatedAt), ...statements, ...reminders, touch]);
       return;

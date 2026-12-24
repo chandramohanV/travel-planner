@@ -4,7 +4,7 @@ import { addDays } from '../../shared/dates';
 import { MAX_INSTRUCTIONS_PER_STOP, type NewTrip, type Trip, type TripCopy } from '../../shared/trip';
 import { ApiError } from '../errors';
 import { findLists, instructionRows } from './lists';
-import { reminderInstants } from './reminders';
+import { reminderInstants, sentIfPast } from './reminders';
 import { INSTRUCTION_COLUMNS, STOP_COLUMNS, TRANSPORT_COLUMNS, TRIP_COLUMNS } from './rows';
 import { insertRow, insertRows, toColumnValues } from './statements';
 import { insertStop } from './trips';
@@ -120,6 +120,7 @@ export async function copyTrip(db: D1Database, source: Trip, copy: TripCopy, now
       remind_kind: instruction.reminder?.kind ?? 'none',
       remind_at: instruction.reminder?.at ?? null,
       remind_at_utc: instants.get(instruction.id) ?? null,
+      reminder_sent_for: sentIfPast(instants.get(instruction.id) ?? null, now),
     })),
   );
   const statements: D1PreparedStatement[] = [

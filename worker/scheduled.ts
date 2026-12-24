@@ -38,7 +38,10 @@ export async function sendDueReminders(env: Env, dependencies: Dependencies): Pr
     }),
   );
   // Only when no browser got it: otherwise trying again would remind one of them twice.
-  if (!outcomes.includes('sent') && outcomes.includes('retry')) {
+  if (
+    !outcomes.includes('sent') &&
+    outcomes.some((outcome) => outcome === 'retry' || outcome === 'refused')
+  ) {
     await releaseClaims(env.DB, claimed, claimedAt);
   }
 }

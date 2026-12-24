@@ -261,10 +261,10 @@ describe('sending', () => {
     },
   });
   const run = (now = DUE, status?: number | 'offline') => sendDueReminders(env, at(now, status));
-  const due = async (now = DUE) =>
+  const due = async (now = DUE, query = '') =>
     (
       await readJson<{ reminders: DueReminder[] }>(
-        await call('GET', '/api/reminders/due', { cookie, env, dependencies: at(now) }),
+        await call('GET', `/api/reminders/due${query}`, { cookie, env, dependencies: at(now) }),
       )
     ).reminders;
   const subscribe = (endpoint = ENDPOINT) =>
@@ -314,6 +314,7 @@ describe('sending', () => {
         text: 'Collect the key',
         detail: 'Box 12',
         dueAt: '2027-05-03T07:00:00.000Z',
+        claimedAt: '2027-05-03T07:00:00.000Z',
       },
     ]);
   });
@@ -348,13 +349,16 @@ describe('sending', () => {
     expect(pushes).toHaveLength(1);
   });
 
-  it.each([500, 503, 429, 'offline'] as const)('tries again after %s, for 12 hours', async (status) => {
-    await run(DUE, status);
-    expect(await due()).toEqual([]);
-    await run('2027-05-03T07:01:00Z', status);
-    await run('2027-05-03T19:00:00Z');
-    expect(pushes).toHaveLength(2);
-  });
+  it.each([500, 503, 429, 400, 403, 'offline'] as const)(
+    'tries again after %s, for 12 hours',
+    async (status) => {
+      await run(DUE, status);
+      expect(await due()).toEqual([]);
+      await run('2027-05-03T07:01:00Z', status);
+      await run('2027-05-03T19:00:00Z');
+      expect(pushes).toHaveLength(2);
+    },
+  );
 
   it('does not try again when one browser got it', async () => {
     await subscribe('https://web.push.apple.com/b');
@@ -365,6 +369,41 @@ describe('sending', () => {
     await sendDueReminders(env, dependencies);
     await run();
     expect(pushes).toHaveLength(2);
+  });
+
+  it('lists a claim for 15 minutes, or for longer when asked since a time', async () => {
+    await run();
+    expect(await due('2027-05-03T07:14:59Z')).toHaveLength(1);
+    expect(await due('2027-05-03T07:15:00Z')).toEqual([]);
+    expect(await due('2027-05-03T12:00:00Z', '?since=2027-05-03T06:00:00Z')).toHaveLength(1);
+    expect(await due('2027-05-03T12:00:00Z', '?since=2027-05-03T07:00:00Z')).toEqual([]);
+    expect(await due('2027-05-03T19:00:01Z', '?since=2027-01-01T00:00:00Z')).toEqual([]);
+  });
+
+  it('refuses a since that is no time', async () => {
+    const response = await call('GET', '/api/reminders/due?since=yesterday', { cookie });
+    expect(await errorOf(response)).toMatchObject({ status: 400, field: 'since' });
+  });
+
+  it('never sends a reminder that is set or copied for a moment already past', async () => {
+    const note = `${base}/instructions/${noteId}`;
+    const later = { cookie, env, dependencies: at('2027-05-03T08:00:00Z') };
+    await remind({ kind: 'none' });
+    await call('PUT', `${note}/reminder`, { ...later, body: { kind: 'arrival' } });
+    const copy = await readJson<Trip>(
+      await call('POST', `${base}/copy`, { ...later, body: { startDate: '2027-04-01' } }),
+    );
+    await run('2027-05-03T08:01:00Z');
+    expect(copy.stops[1]?.instructions[0]?.reminder?.kind).toBe('arrival');
+    expect(pushes).toEqual([]);
+  });
+
+  it('still sends a waiting reminder after an unrelated change', async () => {
+    const body = { nights: 2 };
+    const later = { cookie, env, dependencies: at('2027-05-03T08:00:00Z') };
+    await call('PATCH', `${base}/stops/${rome}`, { ...later, body });
+    await run('2027-05-03T08:01:00Z');
+    expect(pushes).toHaveLength(1);
   });
 
   it.each([404, 410])('forgets a subscription that answers %s', async (status) => {

@@ -1,8 +1,13 @@
 // Files on instructions: upload, open and delete. Every request is checked against the trip.
 import { Hono, type Context } from 'hono';
-import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_INSTRUCTION } from '../../shared/attachments';
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS_PER_INSTRUCTION,
+  MAX_GUEST_LINK_ATTACHMENT_BYTES,
+} from '../../shared/attachments';
+import type { Instruction } from '../../shared/trip';
 import { accessTrip, attachmentOf, instructionOf } from '../access';
-import { deleteFiles, fileKeys, insertAttachment } from '../db/attachments';
+import { deleteFiles, fileKeys, insertAttachment, isLinkFull } from '../db/attachments';
 import type { AppEnv } from '../env';
 import { ApiError } from '../errors';
 import { cleanFileName, contentDisposition, detectType, readAtMost } from '../files/content';
@@ -12,6 +17,20 @@ const PATH = '/:tripId/attachments/:attachmentId';
 
 const instructionFull = () =>
   new ApiError('invalid', `An instruction can have at most ${MAX_ATTACHMENTS_PER_INSTRUCTION} files.`);
+
+/** Why the insert wrote nothing. */
+async function refusal(c: Context<AppEnv>, instruction: Instruction, size: number): Promise<ApiError> {
+  if ((instruction.attachments?.length ?? 0) >= MAX_ATTACHMENTS_PER_INSTRUCTION) return instructionFull();
+  const principal = c.get('principal');
+  if (principal.kind === 'guest' && (await isLinkFull(c.env.DB, principal.linkId, size))) {
+    const limit = MAX_GUEST_LINK_ATTACHMENT_BYTES / (1024 * 1024);
+    return new ApiError(
+      'invalid',
+      `Your link can add at most ${limit} MB of files. Delete one of yours first.`,
+    );
+  }
+  return new ApiError('invalid', 'There is no room for more files.');
+}
 
 async function readUpload(c: Context<AppEnv>) {
   const stream = c.req.raw.body;
@@ -48,9 +67,7 @@ export function attachmentRoutes() {
           }),
         ]);
         if ((await fileKeys(c.env.DB, { attachmentId: id })).length === 0) {
-          const now = instructionOf(changed, instruction.id);
-          const isFull = (now.attachments?.length ?? 0) >= MAX_ATTACHMENTS_PER_INSTRUCTION;
-          throw isFull ? instructionFull() : new ApiError('invalid', 'There is no room for more files.');
+          throw await refusal(c, instructionOf(changed, instruction.id), bytes.length);
         }
         return c.json(changed, 201);
       } finally {

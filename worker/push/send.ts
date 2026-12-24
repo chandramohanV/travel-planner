@@ -41,7 +41,8 @@ export async function sendPush(
     if (outcome === 'refused') console.warn(`A push service answered ${response.status}`);
     return outcome;
   } catch (error) {
-    console.warn('A push could not be sent', error);
+    // Only the kind of error: its message can contain the endpoint.
+    console.warn('A push could not be sent', error instanceof Error ? error.name : 'unknown error');
     return 'retry';
   }
 }

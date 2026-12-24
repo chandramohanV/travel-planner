@@ -2,6 +2,7 @@
 import type { D1Database } from '@cloudflare/workers-types/index';
 import {
   MAX_ATTACHMENTS_PER_INSTRUCTION,
+  MAX_GUEST_LINK_ATTACHMENT_BYTES,
   MAX_TOTAL_ATTACHMENT_BYTES,
   type AttachmentType,
 } from '../../shared/attachments';
@@ -21,7 +22,7 @@ type NewAttachment = {
   addedByLinkId: string | null;
 };
 
-/** Inserts nothing once the instruction or the whole store is full. */
+/** Inserts nothing once the instruction, the guest's link or the whole store is full. */
 export function insertAttachment(db: D1Database, file: NewAttachment) {
   return db
     .prepare(
@@ -29,7 +30,9 @@ export function insertAttachment(db: D1Database, file: NewAttachment) {
          (id, instruction_id, name, content_type, size, r2_key, created_at, added_by_link_id)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
        WHERE (SELECT COUNT(*) FROM attachments WHERE instruction_id = ?2) < ?9
-         AND (SELECT COALESCE(SUM(size), 0) FROM attachments) + ?5 <= ?10`,
+         AND (SELECT COALESCE(SUM(size), 0) FROM attachments) + ?5 <= ?10
+         AND (?8 IS NULL OR
+           (SELECT COALESCE(SUM(size), 0) FROM attachments WHERE added_by_link_id = ?8) + ?5 <= ?11)`,
     )
     .bind(
       file.id,
@@ -42,7 +45,17 @@ export function insertAttachment(db: D1Database, file: NewAttachment) {
       file.addedByLinkId,
       MAX_ATTACHMENTS_PER_INSTRUCTION,
       MAX_TOTAL_ATTACHMENT_BYTES,
+      MAX_GUEST_LINK_ATTACHMENT_BYTES,
     );
+}
+
+/** Whether a link has no room for a file of this size. */
+export async function isLinkFull(db: D1Database, linkId: string, size: number): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT COALESCE(SUM(size), 0) AS total FROM attachments WHERE added_by_link_id = ?')
+    .bind(linkId)
+    .first<{ total: number }>();
+  return (row?.total ?? 0) + size > MAX_GUEST_LINK_ATTACHMENT_BYTES;
 }
 
 type Owner = { tripId: string } | { stopId: string } | { instructionId: string } | { attachmentId: string };

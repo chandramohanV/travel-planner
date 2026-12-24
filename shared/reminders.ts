@@ -19,6 +19,7 @@ export const reminderSchema = z
     path: ['at'],
   });
 
+export const dueQuerySchema = z.object({ since: z.iso.datetime().optional() });
 export const pushEndpointSchema = z.object({ endpoint: z.string().max(2000) });
 /** The shape of `PushSubscription.toJSON()`. */
 export const pushSubscriptionSchema = pushEndpointSchema.extend({
@@ -39,6 +40,8 @@ export type DueReminder = {
   text: string;
   detail: string | null;
   dueAt: string;
+  /** When the push was sent; pass the newest one as `since` to ask only for later ones. */
+  claimedAt: string;
 };
 
 type ReminderTarget = {

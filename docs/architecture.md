@@ -57,7 +57,7 @@ Codes: `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_
 | `GET /api/reminders/config` | | `{ enabled: true, publicKey }` or `{ enabled: false, publicKey: null, message }`, owner only |
 | `POST /api/reminders/subscriptions` | `PushSubscription.toJSON()` | 204, owner only |
 | `DELETE /api/reminders/subscriptions` | `{ endpoint }` | 204, owner only |
-| `GET /api/reminders/due` | | `{ reminders: DueReminder[] }` (`shared/reminders.ts`), newest first, owner only |
+| `GET /api/reminders/due?since=` | | `{ reminders: DueReminder[] }` (`shared/reminders.ts`), newest first, owner only. `since` is an ISO time in UTC. |
 
 ## Rules worth knowing
 
@@ -112,7 +112,7 @@ The server always sends them; trips saved on a phone by an older app version lac
 
 ## Attachments
 
-- **Accepted:** PDF, JPEG, PNG, WebP and HEIC, decided by the first bytes of the content. At most 10 MB (counted while reading), 10 per instruction and 5 GB together. Limits and types: `shared/attachments.ts`.
+- **Accepted:** PDF, JPEG, PNG, WebP and HEIC, decided by the first bytes of the content. At most 10 MB (counted while reading), 10 per instruction, 100 MB stored per guest link and 5 GB together. Limits and types: `shared/attachments.ts`.
 - **Storage:** R2 bucket `travel-planner-files`, random keys. Names are plain text in D1.
 - **Serving:** through the Worker, checked like every request: `Content-Disposition: inline` with the name as in RFC 5987, a sandboxing CSP, `nosniff`, `no-store`. A guest has to fetch with the `Authorization` header and show a blob URL.
 - **Guests:** "can view" opens files; "can edit" also adds them and deletes the ones added through the same link. A guest cannot delete their instruction once someone else added a file to it.
@@ -122,8 +122,8 @@ The server always sends them; trips saved on a phone by an older app version lac
 
 - **Instant:** "arrival" is 09:00 on the arrival day; "day_before" 18:00 the day before the instruction's `at`, or before arrival without one; "at" the chosen time. All on the stop's clocks.
 - **Stored:** `remind_at_utc` is recalculated by `reminderStatements` in the same batch as every write that can move it (the `preview` argument of `writeToTrip`). A new route that moves dates, zones, order, `at` or a reminder must pass it.
-- **Sending:** every minute due reminders are claimed in one statement (at most 50), then each subscribed browser gets one push without payload. Ticked instructions and reminders more than 12 hours late are skipped. A moved reminder is sent again.
-- **Failures:** 404 and 410 remove the subscription. If no browser accepted and at least one failed with 429, 5xx or no connection, the claim is given back and tried again for up to 12 hours.
-- **Service worker:** on a push, fetch `GET /api/reminders/due` (session cookie) and always show a notification. It lists what was claimed in the last 12 hours and not ticked, so use `instructionId` and `dueAt` as the notification's tag to avoid repeats.
+- **Sending:** every minute due reminders are claimed in one statement (at most 50), then each subscribed browser gets one push without payload. Ticked instructions and reminders more than 12 hours late are skipped. A moved reminder is sent again. A reminder set, moved or copied to a moment already past is never sent.
+- **Failures:** 404 and 410 remove the subscription. If no browser accepted and at least one failed or refused for another reason, the claim is given back and tried again for up to 12 hours.
+- **Service worker:** on a push, fetch `GET /api/reminders/due` (session cookie) and always show a notification. It lists unticked reminders claimed in the last 15 minutes, or after `since` (at most 12 hours back). Use `instructionId` as the notification tag, so that each reminder is shown once.
 - **Subscriptions:** only `https` endpoints of `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, `web.push.apple.com` and `*.push.apple.com`; redirects are not followed; the newest 20 are kept.
 - **Setup:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secret) and `VAPID_SUBJECT` (the app's https address). Without all three, reminders are off and `config` says so.

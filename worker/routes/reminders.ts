@@ -1,13 +1,18 @@
 // Setting up push reminders and asking what is due. All for the owner only.
 import { Hono, type Context } from 'hono';
-import { pushEndpointSchema, pushSubscriptionSchema, type ReminderConfig } from '../../shared/reminders';
+import {
+  dueQuerySchema,
+  pushEndpointSchema,
+  pushSubscriptionSchema,
+  type ReminderConfig,
+} from '../../shared/reminders';
 import { findDue } from '../db/reminders';
 import { deleteSubscription, saveSubscription } from '../db/subscriptions';
 import type { AppEnv } from '../env';
 import { ApiError } from '../errors';
 import { isPushEndpoint } from '../push/send';
 import { vapidKeys } from '../push/vapid';
-import { parseBody } from '../validate';
+import { parseBody, parseInput } from '../validate';
 
 const OFF_MESSAGE = 'Reminders are not set up on the server yet.';
 
@@ -21,7 +26,10 @@ function config(c: Context<AppEnv>): ReminderConfig {
 export function reminderRoutes() {
   return new Hono<AppEnv>()
     .get('/config', (c) => c.json(config(c)))
-    .get('/due', async (c) => c.json({ reminders: await findDue(c.env.DB, c.get('clock')()) }))
+    .get('/due', async (c) => {
+      const { since } = parseInput(dueQuerySchema, { since: c.req.query('since') });
+      return c.json({ reminders: await findDue(c.env.DB, c.get('clock')(), since) });
+    })
     .post('/subscriptions', async (c) => {
       const subscription = await parseBody(c, pushSubscriptionSchema);
       if (!config(c).enabled) throw new ApiError('not_allowed', OFF_MESSAGE);

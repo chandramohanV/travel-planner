@@ -1,6 +1,10 @@
 // Files on instructions: what is accepted, who may open them and when they are removed from storage.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_ATTACHMENT_BYTES, MAX_TOTAL_ATTACHMENT_BYTES } from '../shared/attachments';
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_GUEST_LINK_ATTACHMENT_BYTES,
+  MAX_TOTAL_ATTACHMENT_BYTES,
+} from '../shared/attachments';
 import type { CreatedShareLink, ShareRole } from '../shared/share';
 import type { Trip } from '../shared/trip';
 import { sweepOrphans } from '../worker/files/sweep';
@@ -170,6 +174,19 @@ describe('what a guest may do with files', () => {
     await upload(PDF);
     expect((await call('DELETE', note, { headers })).status).toBe(403);
     expect(await storedKeys()).toHaveLength(1);
+  });
+
+  it('is at most 100 MB per link, which does not limit the owner or another link', async () => {
+    const headers = await guest('edit');
+    await upload(PDF, 'a.pdf', headers);
+    await testEnv.DB.prepare('UPDATE attachments SET size = ?')
+      .bind(MAX_GUEST_LINK_ATTACHMENT_BYTES - PDF.length)
+      .run();
+    expect((await upload(PDF, 'b.pdf', headers)).status).toBe(201);
+    expect((await errorOf(await upload(PDF, 'c.pdf', headers))).message).toContain('at most 100 MB');
+    expect(await storedKeys()).toHaveLength(2);
+    expect((await upload(PDF)).status).toBe(201);
+    expect((await upload(PDF, 'd.pdf', await guest('edit'))).status).toBe(201);
   });
 
   it('is not adding with a view link', async () => {
