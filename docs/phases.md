@@ -1,0 +1,77 @@
+# Phases
+
+Finish one phase before starting the next. Tick a line only after checking it.
+
+## Phase 0: design
+
+- [x] Screens for a trip with one destination and with several
+- [x] Screens for sharing one trip and for the end of a shared trip
+- [x] Google Maps links in the design
+- [x] The filled-in trip page after each phase
+- [x] Spec, phases, design values and decisions written down
+- [ ] Questions under "Confirm before phase 1" in `decisions.md` answered
+
+## Phase 1: core planner
+
+**Goal:** replace the notes app for planning a trip.
+
+**In:** owner sign-in, trips, stops, transport between stops, instructions, moments, "Must know", Google Maps links, moving stops, export.
+
+**Done when:**
+
+- [ ] A one-stop trip and a four-stop trip can both be entered on a phone and are still there after a reload
+- [ ] The same trips appear on a second device after signing in
+- [ ] Someone who is not signed in gets no trip data from the server
+- [ ] Adding a second stop to a one-stop trip keeps every instruction
+- [ ] Moving a stop or changing its nights updates all later dates, including across a month end
+- [ ] A Google Maps link opens the right place, and a link to another site is refused with a clear message
+- [ ] The export holds every trip, stop, transport and instruction
+
+## Phase 2: on the road
+
+**Goal:** be useful while travelling.
+
+**In:** Today screen, ticking off, local times, emergency number, reading without a connection, installing the app on the home screen.
+
+**Done when:**
+
+- [ ] In airplane mode, a trip opened before shows every instruction
+- [ ] Ticks made without a connection are saved when the connection returns
+- [ ] The right "next" item shows after crossing a time zone
+- [ ] On a moving day, both the current and the next stop's "Must know" items show
+
+## Phase 3: share one trip
+
+**Goal:** let someone view or edit one trip until it ends.
+
+**In:** a link per person, view or edit, closing at the end of the trip, stopping one person, "Added by".
+
+**Done when:**
+
+- [ ] A guest can open the shared trip and gets nothing from any other trip, also when calling the server directly
+- [ ] The server refuses a change made through a "Can view" link
+- [ ] After the last day, the link shows that the trip has ended and the server sends no trip data
+- [ ] Stopping one person leaves the other links working
+- [ ] The owner still has the whole trip, including what guests added
+
+## Phase 4: faster planning and extras
+
+**Goal:** less retyping.
+
+**In:** reusable instruction lists, copying a trip, search, a map of all stops, reminders, photo and file attachments.
+
+**Done when:**
+
+- [ ] A new trip made from a saved list needs no retyping of the usual items
+- [ ] Search finds any instruction by a word in it
+- [ ] The map shows every stop that has a location
+- [ ] A reminder arrives at the right local time
+- [ ] A guest can open an attachment only while their link is open
+
+## Phase 5: only if you miss it
+
+**Goal:** add only what real trips show is needed.
+
+**In:** one at a time, either AI suggestions or import from booking emails.
+
+**Done when:** agree on this before starting, together with a limit on the running cost.

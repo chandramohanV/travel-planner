@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Rome instructions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0}
+main{scrollbar-width:none}
+a{color:#1B4B8F}a:hover{color:#123462}
+button,input,textarea,select{font-family:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #1B4B8F;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 1230px; box-sizing: border-box; background: #F1F4F6; color: #1B1D22; font-family: Barlow, Arial, sans-serif; font-size: 17px; line-height: 1.35; display: flex; flex-direction: column; overflow: hidden">
+<header style="flex: none; display: flex; align-items: center; justify-content: space-between; padding: 44px 12px 8px"><a href="Route.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding-right: 12px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 5l-7 7 7 7"/></svg><span>Italy in spring</span></a></header><main style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 24px; display: flex; flex-direction: column; gap: 20px"><nav aria-label="Stops" style="display: flex; gap: 0; align-items: center"><a href="Rome.html" style="flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #1B1D22; border-bottom: 4px solid #1B1D22; text-decoration: none">Rome</a><a href="Route.html" style="flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 500; color: #565C66; border-bottom: 4px solid #D3D9DE; text-decoration: none">Florence</a><a href="Route.html" style="flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 500; color: #565C66; border-bottom: 4px solid #D3D9DE; text-decoration: none">Venice</a></nav><div style="display: block; box-sizing: border-box; background: #F7C600; color: #1B1D22; border-radius: 6px; box-shadow: inset 0 0 0 4px #F7C600, inset 0 0 0 6px #1B1D22; padding: 14px 18px 16px; text-decoration: none"><span style="display: block; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 64px; line-height: 1">Rome</span><span style="display: block; font-size: 16px; font-weight: 600; margin-top: 6px">Sat 10 to Tue 13 April, 3 nights</span></div><div style="display: flex; gap: 14px; align-items: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/></svg><div style="flex: 1"><div style="font-weight: 600">Hotel near Termini</div><div style="color: #565C66; font-size: 15px">Check in from 14:00, ask for the lift</div></div><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=Roma+Termini" aria-label="Open Hotel near Termini in Google Maps" style="flex: none; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 16px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Map</span></a></div><sc-for list="{{ groups }}" as="g" hint-placeholder-count="3"><section style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 18px; font-weight: 700; padding-bottom: 6px; border-bottom: 2px solid #1B1D22">{{ g.name }}</h2>
+<sc-for list="{{ g.items }}" as="i" hint-placeholder-count="3"><label style="display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid #D3D9DE; min-height: 44px; box-sizing: border-box"><input type="checkbox" checked="{{ i.done }}" onChange="{{ i.toggle }}" style="flex: none; width: 24px; height: 24px; margin: 0; accent-color: #1B1D22"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600; text-decoration: {{ i.deco }}">{{ i.t }}</span><span style="display: block; color: #565C66; font-size: 15px">{{ i.s }}</span></span><sc-if value="{{ i.must }}" hint-placeholder-val="{{ false }}"><span style="flex: none; display: flex; gap: 4px; align-items: center; color: #A8261C; font-size: 14px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 21V4h12l-3 4 3 4H6"/></svg>Must know</span></sc-if></label></sc-for></section></sc-for></main><div style="flex: none; padding: 12px 20px 28px; background: #fff; border-top: 1px solid #D3D9DE"><a href="AddInstruction.html" style="min-height: 52px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; background: #1B4B8F; color: #fff; border-radius: 10px; font-weight: 600; font-size: 18px; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 5v14M5 12h14"/></svg><span>Add instruction</span></a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1230}}'>
+class Component extends DCLogic {
+state = { done: { a: true } };
+renderVals() {
+const data = [
+['Before you go', [['a','Book Colosseum tickets','Print or save the QR code'],['b','Buy train to Florence','Done when the ticket is saved here']]],
+['On arrival', [['c','City tax is paid at the hotel','Keep some cash ready',1],['d','Train from the airport to Termini','Follow the signs to the station'],['e','Pick up keys at reception','Booking is under your surname']]],
+['During your stay', [['f','Cover shoulders and knees in churches','Carry a scarf',1],['g','Emergency number is 112','Works from any phone',1]]],
+['Before you leave', [['h','Leave the hotel by 09:15 on Tuesday','Train is at 10:10']]]];
+const done = this.state.done;
+return { groups: data.map((g) => ({ name: g[0], items: g[1].map(([id, t, s, must]) => ({ t, s, must: !!must, done: !!done[id], deco: done[id] ? 'line-through' : 'none', toggle: () => this.setState({ done: { ...this.state.done, [id]: !this.state.done[id] } }) })) })) };
+}
+}
+</script>
+</body>
+</html>

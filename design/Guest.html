@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>What your guest sees</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+body{margin:0}
+main{scrollbar-width:none}
+a{color:#1B4B8F}a:hover{color:#123462}
+button,input,textarea,select{font-family:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #1B4B8F;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F1F4F6; color: #1B1D22; font-family: Barlow, Arial, sans-serif; font-size: 17px; line-height: 1.35; display: flex; flex-direction: column; overflow: hidden">
+<header style="flex: none; background: #1B1D22; color: #fff; padding: 48px 20px 16px; display: flex; gap: 12px; align-items: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F7C600" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><div><div style="font-weight: 700">Shared with you, Anna</div><div style="font-size: 15px">You can edit this trip until Sun 18 April</div></div></header><main style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+<div><h1 style="margin: 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 40px; line-height: 1">Italy in spring</h1><p style="margin: 6px 0 0; color: #565C66">Sat 10 to Sun 18 April, 8 nights</p></div>
+<div style="display: block; box-sizing: border-box; background: #F7C600; color: #1B1D22; border-radius: 6px; box-shadow: inset 0 0 0 4px #F7C600, inset 0 0 0 6px #1B1D22; padding: 12px 18px 14px; text-decoration: none"><span style="display: block; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 34px; line-height: 1">Rome</span><span style="display: block; font-size: 16px; font-weight: 600; margin-top: 6px">10 to 13 April, 3 nights</span></div>
+<div><h2 style="margin: 0; font-size: 18px; font-weight: 700; padding-bottom: 6px; border-bottom: 2px solid #1B1D22">On arrival</h2><sc-for list="{{ items }}" as="i" hint-placeholder-count="3"><label style="display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #D3D9DE"><input type="checkbox" checked="{{ i.done }}" onChange="{{ i.toggle }}" style="flex: none; width: 24px; height: 24px; margin: 0; accent-color: #1B1D22"><span><span style="display: block; font-weight: 600">{{ i.t }}</span><span style="display: block; color: #565C66; font-size: 15px">{{ i.s }}</span></span></label></sc-for></div>
+<div style="display: block; box-sizing: border-box; background: #F7C600; color: #1B1D22; border-radius: 6px; box-shadow: inset 0 0 0 4px #F7C600, inset 0 0 0 6px #1B1D22; padding: 12px 18px 14px; text-decoration: none"><span style="display: block; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 34px; line-height: 1">Florence</span><span style="display: block; font-size: 16px; font-weight: 600; margin-top: 6px">13 to 15 April, 2 nights</span></div>
+<div style="display: block; box-sizing: border-box; background: #F7C600; color: #1B1D22; border-radius: 6px; box-shadow: inset 0 0 0 4px #F7C600, inset 0 0 0 6px #1B1D22; padding: 12px 18px 14px; text-decoration: none"><span style="display: block; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 34px; line-height: 1">Venice</span><span style="display: block; font-size: 16px; font-weight: 600; margin-top: 6px">15 to 18 April, 3 nights</span></div>
+</main><div style="flex: none; padding: 12px 20px 28px; background: #fff; border-top: 1px solid #D3D9DE"><a href="AddInstruction.html" style="min-height: 52px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; background: #1B4B8F; color: #fff; border-radius: 10px; font-weight: 600; font-size: 18px; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 5v14M5 12h14"/></svg><span>Add instruction</span></a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { done: {} };
+renderVals() {
+return { items: [['City tax is paid at the hotel','Must know, keep some cash ready'],['Pick up keys at reception','Booking is under your surname'],['Dinner table at 20:00','Added by you']].map(([t, s], k) => ({ t, s, done: !!this.state.done[k], toggle: () => this.setState({ done: { ...this.state.done, [k]: !this.state.done[k] } }) })) };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+# Decisions
+
+## Asked for by the owner
+
+- Trips with one or several destinations, and instructions per destination
+- Share one trip temporarily, to view or to edit
+- When the trip ends, everything stays saved for the owner and the shared links stop working
+- Google Maps links work in the app
+- Design first, then build in phases
+- The code is in a public GitHub repository, `chandramohanV/travel-planner`
+
+## Taken as agreed
+
+These were proposed, and the owner said to go ahead without objecting. Say so if one is wrong.
+
+| Decision | Why |
+|---|---|
+| A web app that can be installed from the browser | One version for phone and laptop, no store fees |
+| A standard web stack, not Mendix | Working offline and low hosting cost matter most here. What Mendix offers for either was not checked. |
+| One owner. Others join only through a shared link. | Smallest first version |
+| Trips are stored online and sync between devices | Sharing needs it, and a lost phone does not lose the trips |
+| Shared links close at midnight on the last day | Matches "once the trip is completed" |
+| Guests need no sign-in | Easiest for guests. A forwarded link works for anyone until it closes. |
+
+## Confirm before phase 1
+
+| Question | Suggestion |
+|---|---|
+| Which stack? | React, TypeScript and Vite for the app. Cloudflare Workers for the server and Cloudflare D1 for the database. |
+| How does the owner sign in? | A code sent to the owner's email address, with only that address allowed. Check which sign-in service does this at no cost, and that shared links can bypass it in phase 3. |
+| What is the app called? | "Travel planner" until there is a name |
+
+### Why Cloudflare
+
+Checked on 24 December 2026. Check again before phase 1.
+
+- Workers free plan: 100,000 requests a day. Requests for the app's own static files are free and unlimited. ([limits](https://developers.cloudflare.com/workers/platform/limits/), [pricing](https://developers.cloudflare.com/workers/platform/pricing/))
+- D1 free plan: 5 million rows read and 100,000 rows written a day, 5 GB of storage. Over the daily limit, queries fail until midnight UTC. ([pricing](https://developers.cloudflare.com/d1/platform/pricing/))
+
+One person's trips should stay far below this.
+
+## Later
+
+| Question | Phase |
+|---|---|
+| Google Cloud key and billing account for the map inside the page. Google lists the Maps Embed API at no charge. | 4 |
+| Where to store attachments, and the largest file allowed | 4 |
+| Whether phase 5 is needed at all | 5 |

@@ -1,0 +1,83 @@
+# Design
+
+The one strong idea: every destination is a yellow station signboard. Everything around it stays quiet.
+
+## Colours
+
+| Name | Value | Used for |
+|---|---|---|
+| Board yellow | `#F7C600` | Destination boards, the selected choice, the Today header |
+| Ink | `#1B1D22` | Text, the border inside a board, the route line |
+| Action blue | `#1B4B8F` | Buttons and links |
+| Alert red | `#A8261C` | "Must know", "Not booked yet", "Stop sharing" |
+| Grey text | `#565C66` | Second lines |
+| Field border | `#7C848F` | Borders of inputs |
+| Line | `#D3D9DE` | Dividers |
+| Ground | `#F1F4F6` | Page background |
+| White | `#FFFFFF` | Inputs, bottom bars, cards |
+
+Use ink on yellow, never white on yellow. Red always comes with a word or an icon, never as colour alone.
+
+## Type
+
+- **Barlow Condensed 700** for destination names and page titles
+- **Barlow 400, 500, 600 and 700** for everything else
+
+Host both fonts with the app, so they also load without a connection.
+
+| Use | Size |
+|---|---|
+| Destination, only stop | 72 px |
+| Destination, own page | 64 px |
+| Destination in the route | 38 px |
+| Page title | 40 px |
+| Section heading | 18 px, 700 |
+| Body | 17 px |
+| Second line | 15 px |
+
+## Components
+
+- **Destination board:** yellow, 6 px corners, an ink border 2 px thick set 4 px inside the edge
+- **Route:** boards joined by a 5 px ink line, with the transport between them
+- **Instruction row:** text, second line, optional Map button on the right, divider below
+- **Main button:** blue, full width, 52 px high, 10 px corners
+- **Bottom bar:** Trips, New trip, Today. Leave Today out until phase 2.
+
+## Writing
+
+Short, plain sentences in sentence case. A button says what it does: "Create trip", "Save instruction". An error says what happened and how to fix it.
+
+## Screens
+
+Later parts stay out of the app until their phase.
+
+| Screen | File in `design/` | Phase | Leave out until later |
+|---|---|---|---|
+| Trips | `Main.html` | 1 | "Things still to do" (2) |
+| New trip | `NewTrip.html` | 1 | |
+| Trip with several stops | `Route.html` | 1 | Share (3) |
+| One stop | `Rome.html` | 1 | Tick boxes (2) |
+| Add an instruction | `AddInstruction.html` | 1 | Reminder and attachment (4) |
+| Trip with one destination | `Lisbon.html` | 1 | Tick boxes (2), Share (3) |
+| Today | `Today.html` | 2 | |
+| Share one trip | `Share.html` | 3 | |
+| What a guest sees | `Guest.html` | 3 | |
+| Closed link | `LinkClosed.html` | 3 | |
+| Finished trip | `Saved.html` | 1 | Link status and "Including what Anna added" (3) |
+| Filled-in trip per phase | `Final1.html` to `Final5.html` | 1 to 5 | |
+| Filled-in single destination | `FinalSingle.html` | 4 | |
+
+Not drawn yet: sign-in, export, editing a stop or transport, deleting, empty lists, errors, and the laptop layout. Phase 1 needs them. Follow the same components.
+
+## Inspiration
+
+| App | Borrowed or avoided |
+|---|---|
+| Stippl | Borrowed: change the nights or move a stop, and the route adjusts |
+| Polarsteps | Borrowed: each stop has an arrival date, nights and its own notes |
+| TripIt | Borrowed: notes placed at the moment you need them |
+| Tripsy | Borrowed: loose timing, an exact hour is optional |
+| Wanderlog | Avoided: reading offline only in the paid version, as a 2026 review found |
+| Wanderlog | Avoided: activities, stay and transport kept apart, as one reviewer complained |
+
+This comes from store listings, help pages and reviews, not from using the apps.
