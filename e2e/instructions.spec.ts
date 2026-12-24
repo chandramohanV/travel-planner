@@ -109,3 +109,25 @@ test('a half-filled departure is not saved as nothing', async ({ page }) => {
   await expect(page.getByText('Fill in both the date and the time')).toBeVisible();
   await expect(page).toHaveURL(path);
 });
+
+test('points typed on separate lines are shown on separate lines', async ({ page }) => {
+  const trip = await createTrip(page, { startDate: '2031-04-10', stops: [stop(unique('Center Parcs'))] });
+  await page.goto(`/trips/${trip.id}`);
+  await page.getByRole('link', { name: 'Add instruction' }).click();
+  const text = page.getByLabel('What do you need to remember?');
+  await text.pressSequentially('- Take towel');
+  await text.press('Enter');
+  await text.pressSequentially('- Take snorkel mask');
+  await page.getByLabel('Detail (optional)').fill('- Blue bag\n- Top shelf');
+  await page.getByRole('button', { name: 'Save instruction' }).click();
+
+  const row = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Take towel' });
+  await expect(row).toBeVisible();
+  // innerText follows what is drawn, so it holds a line break only where one is visible.
+  expect((await row.innerText()).split('\n')).toEqual([
+    '- Take towel',
+    '- Take snorkel mask',
+    '- Blue bag',
+    '- Top shelf',
+  ]);
+});

@@ -141,9 +141,9 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
         </Field>
         <Field label="Note about the stay (optional)">
           {(props) => (
-            <input
+            <textarea
               {...props}
-              type="text"
+              rows={2}
               maxLength={2000}
               value={values.stayNote}
               onChange={(event) => set('stayNote', event.target.value)}

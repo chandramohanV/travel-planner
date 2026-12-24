@@ -146,9 +146,9 @@ export function InstructionScreen({ trip, stop, instruction }: InstructionScreen
         </label>
         <Field label="Detail (optional)">
           {(props) => (
-            <input
+            <textarea
               {...props}
-              type="text"
+              rows={2}
               maxLength={2000}
               value={values.detail}
               onChange={(event) => set('detail', event.target.value)}

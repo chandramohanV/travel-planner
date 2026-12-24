@@ -95,9 +95,9 @@ export function TransportScreen({ trip, from, to }: { trip: Trip; from: Stop; to
         </label>
         <Field label="Note (optional)">
           {(props) => (
-            <input
+            <textarea
               {...props}
-              type="text"
+              rows={2}
               maxLength={2000}
               value={values.note}
               onChange={(event) => set('note', event.target.value)}
