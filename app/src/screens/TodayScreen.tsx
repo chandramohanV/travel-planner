@@ -6,6 +6,7 @@ import { groupTrips, timeUntil } from '../../../shared/tripView';
 import { BottomBar } from '../components/BottomBar';
 import { Icon } from '../components/Icon';
 import { MapButton } from '../components/MapButton';
+import { TypedText } from '../components/TypedText';
 import { EmergencyLink, SavedNote } from '../components/OnTheRoad';
 import { Page, PageTitle } from '../components/Page';
 import { TicketLink } from '../components/TransportLink';
@@ -18,7 +19,11 @@ function ItemNotes({ item }: { item: TodayItem }) {
     const { detail, mapUrl, text } = item.instruction;
     return (
       <>
-        {detail && <span className="today__note">{detail}</span>}
+        {detail && (
+          <span className="today__note">
+            <TypedText text={detail} />
+          </span>
+        )}
         <MapButton url={mapUrl} place={text} />
       </>
     );
@@ -27,7 +32,11 @@ function ItemNotes({ item }: { item: TodayItem }) {
   return (
     <>
       {!booked && <strong className="today__note not-booked">Not booked yet</strong>}
-      {note && <span className="today__note">{note}</span>}
+      {note && (
+        <span className="today__note">
+          <TypedText text={note} />
+        </span>
+      )}
       <TicketLink url={ticketUrl} />
     </>
   );
@@ -42,7 +51,9 @@ function NowPanel({ items }: { items: TodayItem[] }) {
       </h2>
       {items.map((item) => (
         <div key={todayKey(item)} className="today__item">
-          <span className="now-card__title">{todayTitle(item)}</span>
+          <span className="now-card__title">
+            <TypedText text={todayTitle(item)} />
+          </span>
           {item.at && <span>At {timeOf(item.at)}</span>}
           <ItemNotes item={item} />
         </div>
@@ -61,7 +72,9 @@ function NextList({ items }: { items: TodayItem[] }) {
           <li key={todayKey(item)} className="row next-row">
             <span className="next-row__time">{timeOf(item.at)}</span>
             <div className="today__item">
-              <span className="row__title">{todayTitle(item)}</span>
+              <span className="row__title">
+                <TypedText text={todayTitle(item)} />
+              </span>
               <ItemNotes item={item} />
             </div>
           </li>
@@ -82,8 +95,14 @@ function MustKnow({ view }: { view: TodayView }) {
               <Icon name="flag" size={20} />
             </span>
             <div>
-              <span className="row__title">{text}</span>
-              {detail && <span className="row__note">{detail}</span>}
+              <span className="row__title">
+                <TypedText text={text} />
+              </span>
+              {detail && (
+                <span className="row__note">
+                  <TypedText text={detail} />
+                </span>
+              )}
             </div>
           </li>
         ))}
