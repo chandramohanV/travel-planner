@@ -17,6 +17,7 @@ export function SignOutButton() {
     setError(null);
   }
   useCloseOnSignOut(close);
+  if (!signOut) return null;
   const leave = () => void save(signOut, close);
 
   return (

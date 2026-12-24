@@ -52,7 +52,8 @@ function MoveButtons({ trip, stop }: { trip: Trip; stop: Stop }) {
 
 export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
   const navigate = useScreenNavigate();
-  const { replaceTrip } = useTrips();
+  const { access, replaceTrip } = useTrips();
+  const isOwner = access === 'owner';
   const [values, setValues] = useState({
     name: stop.name,
     nights: stop.nights,
@@ -178,22 +179,21 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
           Save stop
         </button>
       </form>
-      {isOneStop ? (
+      {!isOneStop && <MoveButtons trip={trip} stop={stop} />}
+      {isOwner && isOneStop && (
         <Link className="text-link" to={`/trips/${trip.id}/edit`}>
           Edit or delete the trip
         </Link>
-      ) : (
-        <>
-          <MoveButtons trip={trip} stop={stop} />
-          <DeleteStopButton
-            trip={trip}
-            stop={stop}
-            onDeleted={(changed) => {
-              navigate(`/trips/${trip.id}`);
-              replaceTrip(changed);
-            }}
-          />
-        </>
+      )}
+      {isOwner && !isOneStop && (
+        <DeleteStopButton
+          trip={trip}
+          stop={stop}
+          onDeleted={(changed) => {
+            navigate(`/trips/${trip.id}`);
+            replaceTrip(changed);
+          }}
+        />
       )}
     </Page>
   );

@@ -21,7 +21,7 @@ export function tripRoutes({ now }: Dependencies) {
     .patch('/:tripId', async (c) => {
       const trip = await accessTrip(c);
       const changes = await parseBody(c, tripChangesSchema);
-      return saveAndRespond(c, now(), [updateRow(c.env.DB, 'trips', trip.id, TRIP_COLUMNS, changes)]);
+      return saveAndRespond(c, [updateRow(c.env.DB, 'trips', trip.id, TRIP_COLUMNS, changes)]);
     })
     .delete('/:tripId', async (c) => {
       const trip = await accessTrip(c);

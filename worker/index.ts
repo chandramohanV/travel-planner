@@ -2,13 +2,15 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
-import { refuseOtherSites, requireSignIn } from './auth/middleware';
+import { authenticate, refuseOtherSites } from './auth/middleware';
 import type { AppEnv, Dependencies } from './env';
 import { ApiError, errorResponse } from './errors';
 import { exportRoutes } from './routes/export';
+import { guestRoutes } from './routes/guest';
 import { instructionRoutes } from './routes/instructions';
 import { placeRoutes } from './routes/places';
 import { sessionRoutes } from './routes/session';
+import { shareLinkRoutes } from './routes/shareLinks';
 import { stopRoutes } from './routes/stops';
 import { transportRoutes } from './routes/transports';
 import { tripRoutes } from './routes/trips';
@@ -28,12 +30,14 @@ const limitBody = bodyLimit({
 
 export function createApp(dependencies: Dependencies) {
   const app = new Hono<AppEnv>().basePath('/api');
-  app.use('*', securityHeaders, refuseOtherSites, requireSignIn(dependencies), limitBody);
+  app.use('*', securityHeaders, refuseOtherSites, authenticate(dependencies), limitBody);
   app.route('/session', sessionRoutes(dependencies));
   app.route('/trips', tripRoutes(dependencies));
-  app.route('/trips', stopRoutes(dependencies));
-  app.route('/trips', transportRoutes(dependencies));
-  app.route('/trips', instructionRoutes(dependencies));
+  app.route('/trips', stopRoutes());
+  app.route('/trips', transportRoutes());
+  app.route('/trips', instructionRoutes());
+  app.route('/trips', shareLinkRoutes());
+  app.route('/guest', guestRoutes());
   app.route('/places', placeRoutes(dependencies));
   app.route('/export', exportRoutes());
   app.notFound(() => errorResponse(new ApiError('not_found', 'This does not exist.')));

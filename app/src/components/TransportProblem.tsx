@@ -10,7 +10,7 @@ import { MODE_LABELS } from './labels';
 import { TicketLink, transportPath } from './TransportLink';
 
 export function TransportProblem({ trip, transport }: { trip: Trip; transport: Transport }) {
-  const { replaceTrip } = useTrips();
+  const { access, replaceTrip } = useTrips();
   const nameOf = (stopId: string) => trip.stops.find((stop) => stop.id === stopId)?.name ?? 'a removed stop';
   const { fromStopId, toStopId, mode, departsAt, booked, ticketUrl } = transport;
   const journey = `${MODE_LABELS[mode]} from ${nameOf(fromStopId)} to ${nameOf(toStopId)}`;
@@ -26,17 +26,21 @@ export function TransportProblem({ trip, transport }: { trip: Trip; transport: T
         </span>
       </p>
       <div className="problem__actions">
-        <Link className="text-link" to={transportPath(trip.id, fromStopId, toStopId)}>
-          Edit booking
-        </Link>
+        {access !== 'view' && (
+          <Link className="text-link" to={transportPath(trip.id, fromStopId, toStopId)}>
+            Edit booking
+          </Link>
+        )}
         <TicketLink url={ticketUrl} />
-        <DeleteButton
-          label="Delete booking"
-          title="Delete this booking?"
-          message={`${journey} is removed from the trip.`}
-          remove={() => api.deleteTransport(trip.id, fromStopId, toStopId)}
-          onRemoved={replaceTrip}
-        />
+        {access === 'owner' && (
+          <DeleteButton
+            label="Delete booking"
+            title="Delete this booking?"
+            message={`${journey} is removed from the trip.`}
+            remove={() => api.deleteTransport(trip.id, fromStopId, toStopId)}
+            onRemoved={replaceTrip}
+          />
+        )}
       </div>
     </div>
   );

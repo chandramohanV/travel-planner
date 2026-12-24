@@ -1,4 +1,5 @@
 // The API routes of docs/architecture.md, as typed functions.
+import type { CreatedShareLink, GuestView, NewShareLink, ShareLink } from '../../../shared/share';
 import type { PendingTick } from '../../../shared/tickQueue';
 import type {
   InstructionChanges,
@@ -55,6 +56,12 @@ export const api = {
       { done, changedAt },
       { isRepeatable: true },
     ),
+  shareLinks: (tripId: string) => request<{ links: ShareLink[] }>('GET', `${tripPath(tripId)}/share-links`),
+  createShareLink: (tripId: string, link: NewShareLink) =>
+    request<CreatedShareLink>('POST', `${tripPath(tripId)}/share-links`, link),
+  stopSharing: (tripId: string, linkId: string) =>
+    request<undefined>('DELETE', `${tripPath(tripId)}/share-links/${encodeURIComponent(linkId)}`),
+  guestView: () => request<GuestView>('GET', '/api/guest'),
   places: (query: string) =>
     request<{ places: Place[] }>('GET', `/api/places?q=${encodeURIComponent(query)}`),
 };

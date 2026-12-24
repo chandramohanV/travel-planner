@@ -22,7 +22,11 @@ function useLasting(isWaiting: boolean): boolean {
 }
 
 export function ConnectionNotice({ tickError }: { tickError: string | null }) {
-  const { isOffline, unsentTicks } = useTrips();
+  const { access, isOffline, unsentTicks } = useTrips();
+  const whatWorks =
+    access === 'view'
+      ? 'You can still read the trip.'
+      : 'You can read and tick off; other changes need a connection.';
   const isLateToSend = useLasting(unsentTicks > 0);
   const waiting = `${plural(unsentTicks, 'tick')} waiting to be sent.`;
   return (
@@ -30,7 +34,7 @@ export function ConnectionNotice({ tickError }: { tickError: string | null }) {
       <div role="status">
         {isOffline && (
           <p className="notice">
-            No connection. You can read and tick off; other changes need a connection.
+            No connection. {whatWorks}
             {unsentTicks > 0 && ` ${waiting}`}
           </p>
         )}

@@ -21,6 +21,10 @@ const PROTECTED_ROUTES = [
   ['DELETE', '/api/trips/t/instructions/i'],
   ['PUT', '/api/trips/t/instructions/i/done'],
   ['GET', '/api/places?q=rome'],
+  ['GET', '/api/guest'],
+  ['GET', '/api/trips/t/share-links'],
+  ['POST', '/api/trips/t/share-links'],
+  ['DELETE', '/api/trips/t/share-links/l'],
   ['GET', '/api/export?format=json'],
   ['GET', '/api/unknown'],
 ] as const;

@@ -4,8 +4,7 @@ import type { Trip } from '../../../shared/trip';
 import { withTrip } from '../../../shared/tripView';
 import { NOT_SIGNED_IN, onSignedOut, type ApiError } from '../api/client';
 import { api } from '../api/endpoints';
-import { clearDevice, readSavedTrips } from '../offline/store';
-import { onOtherTab } from '../offline/tabs';
+import { ownerDevice, readSavedTrips } from '../offline/owner';
 import { openTodayOnLaunch } from './launch';
 
 export type SignedIn = {
@@ -101,11 +100,11 @@ export function useSession() {
   );
   useEffect(
     () =>
-      onOtherTab((message) => {
+      ownerDevice.onOtherTab((message) => {
         if (message.type !== 'signedOut') return;
         endSession();
         // This tab may have stored its trips again while the other one was clearing them.
-        void clearDevice().catch(() => undefined);
+        void ownerDevice.clear().catch(() => undefined);
       }),
     [endSession],
   );

@@ -4,12 +4,19 @@ import type { Instruction, Stop, Trip } from '../shared/trip';
 import { formatTripsAsText } from '../worker/exportText';
 
 function instruction(position: number, extra: Partial<Instruction>): Instruction {
-  const empty = { detail: null, at: null, mustKnow: false, mapUrl: null, done: false };
+  const empty = { detail: null, at: null, mustKnow: false, mapUrl: null, done: false, addedBy: null };
   return { id: `i${position}`, stopId: 's1', position, text: '', moment: 'arrival', ...empty, ...extra };
 }
 
 function stop(id: string, name: string, extra: Partial<Stop> = {}): Stop {
-  const empty = { stayName: null, stayNote: null, stayMapUrl: null, emergencyNumber: null, instructions: [] };
+  const empty = {
+    stayName: null,
+    stayNote: null,
+    stayMapUrl: null,
+    emergencyNumber: null,
+    addedBy: null,
+    instructions: [],
+  };
   return { id, position: 0, name, nights: 1, timeZone: 'Europe/Rome', ...empty, ...extra };
 }
 
@@ -24,7 +31,7 @@ const trip: Trip = {
       stayName: 'Hotel Sole',
       emergencyNumber: '112',
       instructions: [
-        instruction(0, { text: 'Untimed', detail: 'Two\nlines' }),
+        instruction(0, { text: 'Untimed', detail: 'Two\nlines', addedBy: 'Anna' }),
         instruction(1, { text: 'Later', at: '2026-12-31T18:00', mustKnow: true }),
         instruction(2, { text: 'Earlier', at: '2026-12-31T09:00', mapUrl: 'https://maps.app.goo.gl/x' }),
         instruction(3, { text: 'Pack', moment: 'before', done: true }),
@@ -67,6 +74,7 @@ On arrival:
 - Untimed
   Two
   lines
+  Added by: Anna
 
 Florence (2027-01-01 to 2027-01-03, 2 nights, Europe/Rome)
 

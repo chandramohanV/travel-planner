@@ -3,43 +3,40 @@ import { useCallback, useEffect, useState } from 'react';
 import { sendTicks, withTick, type PendingTick } from '../../../shared/tickQueue';
 import type { Trip } from '../../../shared/trip';
 import { api } from '../api/endpoints';
-import { readTicks, removeTick, saveTick } from './store';
-import { onOtherTab, tellOtherTabs } from './tabs';
-
-/** Only one tab sends at a time, so no tick is sent twice side by side. */
-const SEND_LOCK = 'travel-planner-ticks';
+import type { Device } from './device';
 
 const NOT_KEPT = 'The tick could not be saved. Check your connection and try again.';
 
-export function useTicks(replaceTrip: (trip: Trip) => void) {
+export function useTicks(device: Device, replaceTrip: (trip: Trip) => void) {
   const [pending, setPending] = useState<PendingTick[]>([]);
   const [tickError, setTickError] = useState<string | null>(null);
 
   const refresh = useCallback(
     () =>
       // Without device storage there is no queue to show; ticks are then sent straight away.
-      readTicks().then(setPending, () => undefined),
-    [],
+      device.readTicks().then(setPending, () => undefined),
+    [device],
   );
 
   const send = useCallback(async () => {
     const onSent = (trip: Trip) => {
       replaceTrip(trip);
-      tellOtherTabs({ type: 'trip', trip });
+      device.tellOtherTabs({ type: 'trip', trip });
     };
     const remove = async (tick: PendingTick) => {
-      await removeTick(tick);
+      await device.removeTick(tick);
       await refresh();
-      tellOtherTabs({ type: 'ticks' });
+      device.tellOtherTabs({ type: 'ticks' });
     };
     try {
-      await navigator.locks.request(SEND_LOCK, () =>
-        sendTicks({ read: readTicks, remove, send: api.setDone, onSent }),
+      // Only one tab sends at a time, so no tick is sent twice side by side.
+      await navigator.locks.request(`${device.name}-ticks`, () =>
+        sendTicks({ read: device.readTicks, remove, send: api.setDone, onSent }),
       );
     } catch {
       // Device storage failed. What is queued stays there for the next attempt.
     }
-  }, [refresh, replaceTrip]);
+  }, [device, refresh, replaceTrip]);
 
   const setDone = useCallback(
     async (tripId: string, instructionId: string, done: boolean) => {
@@ -47,7 +44,7 @@ export function useTicks(replaceTrip: (trip: Trip) => void) {
       setTickError(null);
       setPending((current) => withTick(current, tick));
       try {
-        await saveTick(tick);
+        await device.saveTick(tick);
       } catch {
         const answer = await api.setDone(tick);
         if (answer.ok) replaceTrip(answer.data);
@@ -55,20 +52,20 @@ export function useTicks(replaceTrip: (trip: Trip) => void) {
         setPending((current) => current.filter((other) => other !== tick));
         return;
       }
-      tellOtherTabs({ type: 'ticks' });
+      device.tellOtherTabs({ type: 'ticks' });
       await send();
     },
-    [replaceTrip, send],
+    [device, replaceTrip, send],
   );
 
   useEffect(() => {
     void refresh();
-    return onOtherTab((message) => {
+    return device.onOtherTab((message) => {
       if (message.type === 'ticks') void refresh();
       if (message.type === 'trip') replaceTrip(message.trip);
-      if (message.type === 'signedOut') setPending([]);
+      if (message.type === 'signedOut' || message.type === 'closed') setPending([]);
     });
-  }, [refresh, replaceTrip]);
+  }, [device, refresh, replaceTrip]);
 
   return { pending, tickError, setDone, send, forget: useCallback(() => setPending([]), []) };
 }

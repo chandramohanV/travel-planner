@@ -4,7 +4,7 @@ import { transportSchema } from '../../shared/trip';
 import { accessTrip, stopOf } from '../access';
 import { TRANSPORT_COLUMNS } from '../db/rows';
 import { insertRow } from '../db/statements';
-import type { AppEnv, Dependencies } from '../env';
+import type { AppEnv } from '../env';
 import { ApiError } from '../errors';
 import { parseBody } from '../validate';
 import { saveAndRespond } from './respond';
@@ -25,7 +25,7 @@ async function accessLeg(c: Context<AppEnv>) {
   return { from, to, existing, remove };
 }
 
-export function transportRoutes({ now }: Dependencies) {
+export function transportRoutes() {
   return new Hono<AppEnv>()
     .put(PATH, async (c) => {
       const { from, to, existing, remove } = await accessLeg(c);
@@ -36,10 +36,10 @@ export function transportRoutes({ now }: Dependencies) {
         columns: TRANSPORT_COLUMNS,
         values: transport,
       });
-      return saveAndRespond(c, now(), [remove, insert]);
+      return saveAndRespond(c, [remove, insert]);
     })
     .delete(PATH, async (c) => {
       const { existing, remove } = await accessLeg(c);
-      return saveAndRespond(c, now(), existing ? [remove] : []);
+      return saveAndRespond(c, existing ? [remove] : []);
     });
 }

@@ -8,13 +8,13 @@ const APP_NAME = 'Travel planner';
 type PageProps = {
   title: string;
   header?: ReactNode;
-  /** A yellow header, for a screen that is named by its destination. */
-  isBoardHeader?: boolean;
+  /** For a header with its own look, such as the yellow one of Today. */
+  headerClass?: string;
   footer?: ReactNode;
   children: ReactNode;
 };
 
-export function Page({ title, header, isBoardHeader, footer, children }: PageProps) {
+export function Page({ title, header, headerClass, footer, children }: PageProps) {
   const page = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -34,9 +34,7 @@ export function Page({ title, header, isBoardHeader, footer, children }: PagePro
   return (
     <div className="page" ref={page}>
       {header && (
-        <header className={isBoardHeader ? 'page__header page__header--board' : 'page__header'}>
-          {header}
-        </header>
+        <header className={headerClass ? `page__header ${headerClass}` : 'page__header'}>{header}</header>
       )}
       <main className="page__main">{children}</main>
       {footer}

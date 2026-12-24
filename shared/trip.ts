@@ -7,6 +7,7 @@ export const MOMENTS = ['before', 'arrival', 'stay', 'leaving'] as const;
 export const TRANSPORT_MODES = ['train', 'plane', 'car', 'bus', 'boat', 'other'] as const;
 export const MAX_NIGHTS = 365;
 export const MAX_STOPS = 50;
+export const MAX_INSTRUCTIONS_PER_STOP = 200;
 export const MAX_EMERGENCY_NUMBER_LENGTH = 30;
 
 const shortText = z.string().trim().max(200);
@@ -82,6 +83,10 @@ export type Instruction = z.infer<typeof instructionFields> & {
   stopId: string;
   position: number;
   done: boolean;
+  /** The name of the guest who added it; null for the owner. */
+  addedBy: string | null;
+  /** Only in answers to a guest: whether their own link added it, so that they may delete it. */
+  isMine?: boolean;
 };
 export type Transport = TransportInput & { id: string; fromStopId: string; toStopId: string };
 export type Stop = {
@@ -94,6 +99,8 @@ export type Stop = {
   stayNote: string | null;
   stayMapUrl: string | null;
   emergencyNumber: string | null;
+  /** The name of the guest who added it; null for the owner. */
+  addedBy: string | null;
   instructions: Instruction[];
 };
 /** Stop dates are never part of the stored trip: calculate them with `scheduleStops`. */

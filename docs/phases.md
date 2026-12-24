@@ -48,11 +48,11 @@ Finish one phase before starting the next. Tick a line only after checking it.
 
 **Done when:**
 
-- [ ] A guest can open the shared trip and gets nothing from any other trip, also when calling the server directly
-- [ ] The server refuses a change made through a "Can view" link
-- [ ] After the last day, the link shows that the trip has ended and the server sends no trip data
-- [ ] Stopping one person leaves the other links working
-- [ ] The owner still has the whole trip, including what guests added
+- [x] A guest can open the shared trip and gets nothing from any other trip, also when calling the server directly
+- [x] The server refuses a change made through a "Can view" link
+- [x] After the last day, the link shows that the trip has ended and the server sends no trip data
+- [x] Stopping one person leaves the other links working
+- [x] The owner still has the whole trip, including what guests added
 
 ## Phase 4: faster planning and extras
 

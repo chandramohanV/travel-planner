@@ -15,7 +15,7 @@ React, TypeScript and Vite for the app. One Cloudflare Worker serves the app and
 
 JSON in and out. Every change to a trip returns the whole changed `Trip`, so the app never has to guess what changed.
 Errors are `{ "error": { "code": string, "message": string, "field"?: string } }`. The message is written for the person using the app.
-Codes: `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_allowed` 403, `not_found` 404, `invalid` 400, `needs_confirmation` 409.
+Codes: `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_allowed` 403, `not_found` 404, `invalid` 400, `needs_confirmation` 409, `link_closed` 410.
 
 | Method and path | Body | Returns |
 |---|---|---|
@@ -37,6 +37,10 @@ Codes: `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_
 | `PATCH /api/trips/:tripId/instructions/:instructionId` | `InstructionChanges` | `Trip` |
 | `DELETE /api/trips/:tripId/instructions/:instructionId` | | `Trip` |
 | `PUT /api/trips/:tripId/instructions/:instructionId/done` | `{ done, changedAt }`, `changedAt` an ISO time in UTC | `Trip`. An older change than the stored one is ignored. |
+| `GET /api/trips/:tripId/share-links` | | `{ links: ShareLink[] }`, owner only |
+| `POST /api/trips/:tripId/share-links` | `{ guestName, role }` | 201 `{ link, token }`, owner only. The token is never shown again. |
+| `DELETE /api/trips/:tripId/share-links/:linkId` | | 204, stops sharing with that person |
+| `GET /api/guest` | | `GuestView`: `{ guestName, role, closesAt, trip }`, guests only |
 | `GET /api/places?q=` | | `{ places: { name, region, country, timeZone }[] }`, looked up at Open-Meteo |
 | `GET /api/export?format=text` or `json` | | A download with every trip, stop, transport and instruction |
 
@@ -63,6 +67,25 @@ Codes: `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_
 - **Must know:** every "Must know" item of the current stop, ticked or not, and on a moving day of the next stop too.
 
 A local time that occurs twice (clocks go back) means the first one; one that does not exist (clocks go forward) moves on by the skipped hour.
+
+## Guest links
+
+The app opens a link as `/g#<token>`, so the token is never part of a URL sent to the server, and sends it as `Authorization: Guest <token>`. Only its hash is stored.
+
+- **Who:** a request with that header is a guest's, even with the owner's cookie. The link and its role are read on every request.
+- **What:** guests reach only the routes listed in `worker/auth/guest.ts` (`GUEST_ROUTES`); a new route is closed to them until listed. "Can view" reads the trip. "Can edit" also adds and changes stops and instructions, ticks, reorders stops, adds and changes transport, and looks up places. It deletes only instructions added through that same link (`isMine` in answers to a guest). It never changes the trip's name or start date, or deletes the trip, a stop or transport. Another trip is `not_found`, like one that does not exist.
+- **Closing:** at midnight after the last day, on the last stop's clocks. It is judged on every guest request and on the trip as it is before every change, then stored, so changing dates never reopens a link.
+- **Closed:** `link_closed` with no trip data: "This trip has ended." after closing, "This link no longer works." when stopped, unknown or the trip is deleted.
+- **Guessing:** unknown tokens count towards a limit of ten in 15 minutes per address. A known token is never blocked by it.
+- **Limits:** a link makes at most 120 changes and place lookups in 10 minutes; reading the trip is free. A stop holds at most 200 instructions.
+- **Added by:** the server records the guest's name on the stops and instructions they add.
+
+### In the app
+
+- `/g#<token>` stores the token and then changes the address to `/g/<key>`, where the key is the first 16 characters of the token's SHA-256. Without storage the address is left as it was.
+- Every link has its own IndexedDB database, tick queue and tab channel. A guest tab sends the token and no cookie; the owner's tab is unaffected.
+- On `link_closed` the database is emptied and only the reason is kept, so nothing late can write the trip back.
+- A guest without a connection sees the saved copy until the closing time has passed on the device.
 
 ## Without a connection
 

@@ -30,7 +30,10 @@
 
 .header-actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 8px;
+  margin-left: auto;
 }
 
 .header-link {
@@ -630,4 +633,31 @@ input[type='checkbox'] {
 
 .side-note--waiting {
   visibility: hidden;
+}
+
+/* Sharing */
+.page__header--shared {
+  justify-content: flex-start;
+  padding: max(env(safe-area-inset-top), 24px) var(--gutter) 16px;
+  background: var(--ink);
+  color: var(--white);
+}
+
+.page__header--shared + .page__main {
+  padding-top: 20px;
+}
+
+.shared-with {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.shared-with .icon {
+  color: var(--board-yellow);
+}
+
+.shared-with__until {
+  display: block;
+  font-size: var(--size-second);
 }
