@@ -50,6 +50,8 @@ test('screens of a trip with several stops', async ({ page }) => {
   }
   await page.goto(`${stopPath}/edit`);
   await page.getByRole('button', { name: 'Delete stop' }).click();
+  // The dialog opens once the server has said what would be lost.
+  await expect(page.getByRole('dialog')).toBeVisible();
   // The dialog makes the page behind it inert, so only the dialog itself is checked.
   const { violations } = await new AxeBuilder({ page }).include('dialog').analyze();
   expect(violations).toEqual([]);
