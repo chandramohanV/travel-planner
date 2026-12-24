@@ -1,6 +1,6 @@
 // Who can open a trip: the links there are, stopping one, and making a new one.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SpeechInput } from '../components/SpeechField';
-import { useState, type FormEvent } from 'react';
 import { lastDay } from '../../../shared/dates';
 import { formatWeekday } from '../../../shared/format';
 import { guestLinkUrl } from '../../../shared/guestLink';
@@ -78,13 +78,26 @@ function useNewLinkForm({ tripId, onCreated }: NewLinkFormProps) {
   return { guestName, setGuestName, role, setRole, nameError, busy, error, submit };
 }
 
+/** Says who was stopped and takes focus to the list, as the button that was pressed is gone with its row. */
+function useStoppedNotice() {
+  const [stopped, setStopped] = useState<ShareLink | null>(null);
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (stopped) listHeading.current?.focus();
+  }, [stopped]);
+  const notice = stopped ? `Stopped sharing with ${stopped.guestName}` : '';
+  return { notice, listHeading, announceStopped: setStopped };
+}
+
 export function ShareScreen({ trip }: { trip: Trip }) {
-  const { links, error, load } = useShareLinks(trip.id);
-  const [created, setCreated] = useState<CreatedShareLink | null>(null);
+  const { links, error, load, forget } = useShareLinks(trip.id);
+  /** Each stays until its "Done": it is the only chance to copy it. */
+  const [created, setCreated] = useState<CreatedShareLink[]>([]);
+  const { notice, listHeading, announceStopped } = useStoppedNotice();
   const form = useNewLinkForm({
     tripId: trip.id,
     onCreated: (link) => {
-      setCreated(link);
+      setCreated((current) => [link, ...current]);
       void load();
     },
   });
@@ -92,8 +105,12 @@ export function ShareScreen({ trip }: { trip: Trip }) {
   const until = formatWeekday(lastDay(trip.startDate, trip.stops));
   const listed = links?.filter((link) => link.status !== 'stopped') ?? [];
 
-  function stopped(linkId: string) {
-    setCreated((current) => (current?.link.id === linkId ? null : current));
+  const hide = (linkId: string) => setCreated((current) => current.filter(({ link }) => link.id !== linkId));
+
+  function stopped(link: ShareLink) {
+    hide(link.id);
+    forget(link.id);
+    announceStopped(link);
     void load();
   }
 
@@ -122,28 +139,33 @@ export function ShareScreen({ trip }: { trip: Trip }) {
           <p className="row__title">This trip has ended, so it cannot be shared.</p>
         ) : (
           <p>
-            <span className="row__title">All links close on {until}</span>
-            <span className="closing__note">At midnight, when the trip ends</span>
+            <span className="row__title">All links close at the end of {until}</span>
+            <span className="closing__note">When the trip ends</span>
           </p>
         )}
       </div>
-      {created && (
+      {created.map(({ link, token }) => (
         <NewLink
-          key={created.link.id}
-          guestName={created.link.guestName}
-          url={guestLinkUrl(window.location.origin, created.token)}
+          key={link.id}
+          guestName={link.guestName}
+          url={guestLinkUrl(window.location.origin, token)}
           until={until}
           tripName={trip.name}
-          onDone={() => setCreated(null)}
+          onDone={() => hide(link.id)}
         />
-      )}
+      ))}
       <section>
-        <h2 className="section-heading">Who has a link</h2>
+        <h2 className="section-heading" tabIndex={-1} ref={listHeading}>
+          Who has a link
+        </h2>
+        <p role="status" className="quiet">
+          {notice}
+        </p>
         <SaveError error={error} />
         {links && listed.length === 0 && <p className="quiet share-empty">Nobody yet.</p>}
         <ul className="list">
           {listed.map((link) => (
-            <LinkRow key={link.id} link={link} onStopped={() => stopped(link.id)} />
+            <LinkRow key={link.id} link={link} onStopped={() => stopped(link)} />
           ))}
         </ul>
       </section>
