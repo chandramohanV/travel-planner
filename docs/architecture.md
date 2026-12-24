@@ -137,5 +137,5 @@ The owner pastes the text of a booking email. The app saves a chosen suggestion 
 - **Cost:** 5,500 neurons per million input tokens, 36,400 per million output tokens, 10,000 neurons free a day. Worst case is one token per byte: 15,000 characters of 3 bytes plus 1,000 for the prompt is 46,000 input tokens, and output is capped at 2,000. 20 imports: 920,000 input tokens (5,060 neurons) and 40,000 output tokens (1,456 neurons), together 6,516.
 - **Limit:** 20 a UTC day, counted in D1 before the call. A failed call counts too.
 - **Privacy:** card numbers and numbers after a passport or identity document label are replaced before the call (`shared/redact.ts`). The email is not stored or logged.
-- **Trust:** the email goes in as delimited data. The answer is validated, links are removed, and the server picks the stop from the place name and date; `null` means the owner chooses. Transport from or to an unmatched stop is `null` too.
+- **Trust:** the email goes in as delimited data. The answer is validated, links are removed, and the server picks the stop from the place name and date; `null` means the owner chooses. Transport is suggested only from a stop to the next one; any other journey becomes an instruction.
 - **Local runs:** the binding is not connected (`remoteBindings: false`), so importing answers `import_failed`.

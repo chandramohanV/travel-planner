@@ -6,6 +6,7 @@ import { TRANSPORT_MODES, type Moment, type Trip } from '../../shared/trip';
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_DETAIL_LENGTH = 1000;
+const MAX_PLACE_LENGTH = 60;
 const URLS = /(?:\b(?:https?:\/\/|www\.|mailto:)|\b[\w-]+(?:\.[\w-]+)+\/)\S*/gi;
 
 const optionalText = z.string().nullish().catch(null);
@@ -45,7 +46,7 @@ function matchStop(
   stops: ScheduledStop[],
   place: string | null | undefined,
   fitsDate: (stop: ScheduledStop) => boolean,
-): string | null {
+): ScheduledStop | null {
   const wanted = words(place ?? '');
   if (wanted.trim() === '') return null;
   const named = stops.filter((stop) => {
@@ -53,7 +54,7 @@ function matchStop(
     return name.trim() !== '' && (name.includes(wanted) || wanted.includes(name));
   });
   const matches = named.length > 1 ? named.filter(fitsDate) : named;
-  return matches.length === 1 ? (matches[0]?.id ?? null) : null;
+  return matches.length === 1 ? (matches[0] ?? null) : null;
 }
 
 function momentOf(date: string | null, stop: ScheduledStop | undefined): Moment {
@@ -62,68 +63,122 @@ function momentOf(date: string | null, stop: ScheduledStop | undefined): Moment 
   return date >= stop.departure ? 'leaving' : 'stay';
 }
 
-function toSuggestion(answer: Answer, stops: ScheduledStop[]): BookingSuggestion | undefined {
-  const text = cleanText(answer.text, MAX_TITLE_LENGTH);
-  if (!text) return undefined;
-  const detail = cleanText(answer.detail, MAX_DETAIL_LENGTH) || null;
-  const { date, time, at } = whenOf(answer);
-  const first = stops[0];
-  const last = stops.at(-1);
-  const flags = {
-    date,
-    outsideTrip: Boolean(date && first && last && (date < first.arrival || date > last.departure)),
+type Found = {
+  text: string;
+  detail: string | null;
+  when: When;
+  flags: { date: string | null; outsideTrip: boolean };
+};
+
+function instructionSuggestion(
+  { text, detail, when, flags }: Found,
+  stop: ScheduledStop | undefined,
+  moment: Moment,
+  checkTime: boolean,
+): BookingSuggestion {
+  return {
+    kind: 'instruction',
+    ...flags,
+    checkTime,
+    stopId: stop?.id ?? null,
+    instruction: { text, detail, moment, at: when.at, mustKnow: false, mapUrl: null },
   };
-  if (answer.kind === 'transport') {
-    const fromStopId = matchStop(stops, answer.place, (stop) => stop.departure === date);
-    const toStopId = matchStop(stops, answer.toPlace, (stop) => stop.arrival === date);
+}
+
+/**
+ * Transport goes from one stop to the next. Any other journey, such as a boat to the airport, becomes an
+ * instruction at the stop it leaves from, or else the one it arrives at.
+ */
+function journeySuggestion(found: Found, answer: Answer, stops: ScheduledStop[]): BookingSuggestion {
+  const { text, detail, when } = found;
+  const from = matchStop(stops, answer.place, (stop) => stop.departure === when.date);
+  const to = matchStop(stops, answer.toPlace, (stop) => stop.arrival === when.date);
+  if (from && to && stops.indexOf(to) === stops.indexOf(from) + 1) {
     return {
       kind: 'transport',
-      ...flags,
-      checkTime: at === null,
-      fromStopId,
-      toStopId: toStopId === fromStopId ? null : toStopId,
+      ...found.flags,
+      checkTime: when.at === null,
+      fromStopId: from.id,
+      toStopId: to.id,
       transport: {
         mode: answer.mode,
-        departsAt: at,
+        departsAt: when.at,
         booked: true,
         note: detail ? `${text}. ${detail}` : text,
         ticketUrl: null,
       },
     };
   }
-  const stopId = matchStop(
-    stops,
-    answer.place,
-    (stop) => date !== null && date >= stop.arrival && date <= stop.departure,
-  );
-  return {
-    kind: 'instruction',
-    ...flags,
-    checkTime: at === null && (date !== null || time !== null),
-    stopId,
-    instruction: {
-      text,
-      detail,
-      moment: momentOf(
-        date,
-        stops.find((stop) => stop.id === stopId),
-      ),
-      at,
-      mustKnow: false,
-      mapUrl: null,
-    },
-  };
+  const origin = cleanText(answer.place, MAX_PLACE_LENGTH);
+  const destination = cleanText(answer.toPlace, MAX_PLACE_LENGTH);
+  const hasRoute = origin && destination && origin.toLowerCase() !== destination.toLowerCase();
+  const title = hasRoute ? `${text} (${origin} → ${destination})`.slice(0, MAX_TITLE_LENGTH) : text;
+  const moment = !from && to ? 'arrival' : 'leaving';
+  return instructionSuggestion({ ...found, text: title }, from ?? to ?? undefined, moment, when.at === null);
+}
+
+function toSuggestion(answer: Answer, stops: ScheduledStop[]): BookingSuggestion | undefined {
+  const text = cleanText(answer.text, MAX_TITLE_LENGTH);
+  if (!text) return undefined;
+  const detail = cleanText(answer.detail, MAX_DETAIL_LENGTH) || null;
+  const when = whenOf(answer);
+  const { date, time, at } = when;
+  const first = stops[0];
+  const last = stops.at(-1);
+  const outsideTrip = Boolean(date && first && last && (date < first.arrival || date > last.departure));
+  const found = { text, detail, when, flags: { date, outsideTrip } };
+  if (answer.kind === 'transport') return journeySuggestion(found, answer, stops);
+  const stop =
+    matchStop(
+      stops,
+      answer.place,
+      (stop) => date !== null && date >= stop.arrival && date <= stop.departure,
+    ) ?? undefined;
+  const checkTime = at === null && (date !== null || time !== null);
+  return instructionSuggestion(found, stop, momentOf(date, stop), checkTime);
+}
+
+function titleOf(suggestion: BookingSuggestion): string {
+  return suggestion.kind === 'instruction' ? suggestion.instruction.text : (suggestion.transport.note ?? '');
+}
+
+function retitled(suggestion: BookingSuggestion, title: string): BookingSuggestion {
+  return suggestion.kind === 'instruction'
+    ? { ...suggestion, instruction: { ...suggestion.instruction, text: title } }
+    : { ...suggestion, transport: { ...suggestion.transport, note: title } };
+}
+
+/** What sets one of two equal titles apart: its time, or else when at the stop it happens. */
+function distinction(suggestion: BookingSuggestion): string {
+  const isInstruction = suggestion.kind === 'instruction';
+  const at = isInstruction ? suggestion.instruction.at : suggestion.transport.departsAt;
+  return at?.slice(11) ?? (isInstruction ? (suggestion.instruction.moment ?? '') : suggestion.transport.mode);
+}
+
+/** The owner has to be able to tell the suggestions apart, also when the model titled two alike. */
+function withDistinctTitles(suggestions: BookingSuggestion[]): BookingSuggestion[] {
+  const titles = suggestions.map(titleOf);
+  const taken = new Set<string>();
+  return suggestions.map((suggestion, i) => {
+    const title = titleOf(suggestion);
+    const isShared = titles.indexOf(title) !== titles.lastIndexOf(title);
+    const base = isShared ? `${title} (${distinction(suggestion)})` : title;
+    const unique = taken.has(base) ? `${base} ${i + 1}` : base;
+    taken.add(unique);
+    return retitled(suggestion, unique);
+  });
 }
 
 /** At most five; an answer that is not a suggestion is left out. */
 export function suggestionsFor(trip: Trip, answers: unknown[]): BookingSuggestion[] {
   const dates = scheduleStops(trip.startDate, trip.stops);
   const stops = trip.stops.map(({ id, name }, i) => ({ id, name, ...(dates[i] as StopDates) }));
-  return answers
+  const suggestions = answers
     .flatMap((answer) => {
       const parsed = answerSchema.safeParse(answer);
       const suggestion = parsed.success ? toSuggestion(parsed.data, stops) : undefined;
       return suggestion ? [suggestion] : [];
     })
     .slice(0, MAX_SUGGESTIONS);
+  return withDistinctTitles(suggestions);
 }

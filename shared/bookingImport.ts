@@ -42,7 +42,8 @@ type Flags = {
 export type BookingSuggestion = Flags &
   (
     | { kind: 'instruction'; stopId: string | null; instruction: NewInstruction }
-    | { kind: 'transport'; fromStopId: string | null; toStopId: string | null; transport: TransportInput }
+    /** Always from one stop to the next; any other journey comes as an instruction. */
+    | { kind: 'transport'; fromStopId: string; toStopId: string; transport: TransportInput }
   );
 
 export type BookingSuggestions = { suggestions: BookingSuggestion[] };

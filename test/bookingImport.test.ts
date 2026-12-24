@@ -86,6 +86,47 @@ describe('suggestions', () => {
     ]);
   });
 
+  it('turn a journey that is not between neighbouring stops into an instruction', async () => {
+    const { suggest, rome, florence, romeAgain } = await setup();
+    const ride = (place: string, toPlace: string, date = '2027-05-07') =>
+      booking({ kind: 'transport', text: 'Boat', detail: 'Ref 7', mode: 'boat', date, place, toPlace });
+    const found = await suggest(
+      ride('Florence', 'Airport'),
+      ride('Station', 'Florence', '2027-05-03'),
+      ride('Florence', 'Florence', '2027-05-04'),
+      ride('Rome', 'Rome'),
+      ride('Milan', 'Turin'),
+    );
+    expect(found.every((s) => s.kind === 'instruction')).toBe(true);
+    expect(found.map((s) => s.kind === 'instruction' && [s.stopId, s.instruction.moment])).toEqual([
+      [florence, 'leaving'],
+      [florence, 'arrival'],
+      [florence, 'leaving'],
+      [romeAgain, 'leaving'],
+      [null, 'leaving'],
+    ]);
+    expect(found[0]).toMatchObject({
+      instruction: { text: 'Boat (Florence → Airport)', detail: 'Ref 7', at: '2027-05-07T14:00' },
+    });
+    expect(JSON.stringify(found)).not.toContain('Rome → Rome');
+    const apart = await suggest(
+      ride('Florence', 'Rome', '2027-05-01'),
+      ride('Rome', 'Florence', '2027-05-03'),
+    );
+    expect(apart[1]).toMatchObject({ kind: 'transport', fromStopId: rome, toStopId: florence });
+  });
+
+  it('never have the same title twice', async () => {
+    const { suggest } = await setup();
+    const hotel = booking({ text: 'Hotel' });
+    const found = await suggest(hotel, booking({ text: 'Hotel', time: null, date: '2027-05-05' }), hotel);
+    expect(found.map((s) => s.kind === 'instruction' && s.instruction.text)).toEqual([
+      'Hotel (14:00)',
+      'Hotel (leaving)',
+      'Hotel (14:00) 3',
+    ]);
+  });
+
   it('leave the stop to the owner when name and date do not decide, and ignore ids', async () => {
     const { suggest, rome } = await setup();
     const found = await suggest(
@@ -111,7 +152,7 @@ describe('suggestions', () => {
     const long = booking({ text: 'x'.repeat(900) });
     const found = await suggest(null, { kind: 'delete' }, booking({ text: ' ' }), ...Array(7).fill(long));
     expect(found).toHaveLength(5);
-    expect(found[0]).toMatchObject({ instruction: { text: 'x'.repeat(200) } });
+    expect(found[0]).toMatchObject({ instruction: { text: `${'x'.repeat(200)} (14:00)` } });
   });
 });
 
