@@ -1,6 +1,6 @@
 // Reads and writes whole trips.
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types/index';
-import { MAX_STOPS, type NewStop, type NewTrip, type Trip } from '../../shared/trip';
+import { MAX_STOPS, type NewStop, type Trip } from '../../shared/trip';
 import {
   assembleTrips,
   INSTRUCTION_COLUMNS,
@@ -8,15 +8,17 @@ import {
   STOP_COLUMNS,
   TRANSPORT_COLUMNS,
   TRIP_COLUMNS,
+  type AttachmentRow,
   type InstructionRow,
   type StopRow,
   type TransportRow,
   type TripRow,
 } from './rows';
+import { reminderStatements } from './reminders';
 import { closeLinksIfEnded, findLink, linkClosedFor } from './shareLinks';
 import { insertRow } from './statements';
 
-/** Every trip, or one. Always four queries in one round trip, however many trips there are. */
+/** Every trip, or one. Always five queries in one round trip, however many trips there are. */
 async function queryTrips(db: D1Database, tripId?: string, viewerLinkId?: string): Promise<Trip[]> {
   // Two statements rather than "?1 IS NULL OR id = ?1", which would stop the index from being used.
   const select = (columnsAndJoins: string, tripColumn: string, order: string) => {
@@ -45,18 +47,29 @@ async function queryTrips(db: D1Database, tripId?: string, viewerLinkId?: string
     ),
     select(
       `i.id, i.stop_id AS "stopId", i.position, i.done, i.added_by AS "addedBy",
-         i.added_by_link_id AS "addedByLinkId", ${selectList('i', INSTRUCTION_COLUMNS)}
+         i.added_by_link_id AS "addedByLinkId", i.remind_kind AS "remindKind", i.remind_at AS "remindAt",
+         ${selectList('i', INSTRUCTION_COLUMNS)}
        FROM instructions i JOIN stops s ON s.id = i.stop_id`,
       's.trip_id',
       'i.position',
     ),
+    select(
+      `a.id, a.instruction_id AS "instructionId", a.name, a.content_type AS "contentType", a.size,
+         a.added_by_link_id AS "addedByLinkId"
+       FROM attachments a JOIN instructions i ON i.id = a.instruction_id JOIN stops s ON s.id = i.stop_id`,
+      's.trip_id',
+      'a.created_at, a.id',
+    ),
   ]);
-  const [trips, stops, transports, instructions] = results.map((result) => result.results);
+  const [trips, stops, transports, instructions, attachments] = results.map((result) => result.results);
   return assembleTrips(
-    trips as TripRow[],
-    stops as StopRow[],
-    transports as TransportRow[],
-    instructions as InstructionRow[],
+    {
+      trips: trips as TripRow[],
+      stops: stops as StopRow[],
+      transports: transports as TransportRow[],
+      instructions: instructions as InstructionRow[],
+      attachments: attachments as AttachmentRow[],
+    },
     viewerLinkId,
   );
 }
@@ -88,22 +101,6 @@ export function insertStop(
   });
 }
 
-export async function createTrip(db: D1Database, input: NewTrip, now: Date): Promise<string> {
-  const tripId = crypto.randomUUID();
-  const createdAt = now.toISOString();
-  const name = input.name ?? input.stops[0]?.name;
-  await db.batch([
-    insertRow(db, {
-      table: 'trips',
-      keys: { id: tripId, created_at: createdAt, updated_at: createdAt },
-      columns: TRIP_COLUMNS,
-      values: { name, startDate: input.startDate },
-    }),
-    ...input.stops.map((stop) => insertStop(db, tripId, crypto.randomUUID(), stop)),
-  ]);
-  return tripId;
-}
-
 const MAX_WRITE_ATTEMPTS = 10;
 /** Which guard stopped a write: each breaks a different NOT NULL column of the trip. */
 const TRIP_CHANGED = 'NOT NULL constraint failed: trips.updated_at';
@@ -116,6 +113,8 @@ type TripWrite = {
   statements: D1PreparedStatement[];
   /** The guest's link, which must still be open at the moment of writing. */
   linkId?: string;
+  /** The trip as the statements leave it, for changes that can move a reminder. */
+  preview?: (trip: Trip) => Trip;
 };
 
 /** Statements that abort the whole batch when what was checked beforehand no longer holds. */
@@ -151,8 +150,10 @@ export async function writeToTrip(db: D1Database, write: TripWrite): Promise<voi
          WHERE id = ?`,
       )
       .bind(now.toISOString(), tripId);
+    // Exact, because the guards abort the batch if the trip is no longer the one read above.
+    const reminders = write.preview ? reminderStatements(db, trip, write.preview(trip), now) : [];
     try {
-      await db.batch([...guards(db, write, trip.updatedAt), ...statements, touch]);
+      await db.batch([...guards(db, write, trip.updatedAt), ...statements, ...reminders, touch]);
       return;
     } catch (error) {
       const reason = error instanceof Error ? error.message : '';

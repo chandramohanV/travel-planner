@@ -1,4 +1,6 @@
 // How the model's fields map to columns, and how rows become trips.
+import type { Attachment } from '../../shared/attachments';
+import type { ReminderKind } from '../../shared/reminders';
 import type { Instruction, Stop, Transport, Trip } from '../../shared/trip';
 
 export type Columns = Record<string, string>;
@@ -12,6 +14,8 @@ export const STOP_COLUMNS = {
   stayNote: 'stay_note',
   stayMapUrl: 'stay_map_url',
   emergencyNumber: 'emergency_number',
+  latitude: 'latitude',
+  longitude: 'longitude',
 } as const;
 export const TRANSPORT_COLUMNS = {
   mode: 'mode',
@@ -39,9 +43,18 @@ export function selectList(table: string, columns: Columns): string {
 export type TripRow = Omit<Trip, 'stops' | 'transports'>;
 export type StopRow = Omit<Stop, 'instructions'> & { tripId: string };
 export type TransportRow = Omit<Transport, 'booked'> & { booked: number; tripId: string };
-export type InstructionRow = Omit<Instruction, 'mustKnow' | 'done' | 'isMine'> & {
+export type InstructionRow = Omit<
+  Instruction,
+  'mustKnow' | 'done' | 'isMine' | 'attachments' | 'reminder'
+> & {
   mustKnow: number;
   done: number;
+  addedByLinkId: string | null;
+  remindKind: ReminderKind;
+  remindAt: string | null;
+};
+export type AttachmentRow = Omit<Attachment, 'isMine'> & {
+  instructionId: string;
   addedByLinkId: string | null;
 };
 
@@ -61,27 +74,53 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   return groups;
 }
 
-export function assembleTrips(
-  trips: TripRow[],
-  stops: StopRow[],
-  transports: TransportRow[],
-  instructions: InstructionRow[],
-  viewerLinkId?: string,
-): Trip[] {
-  const instructionsByStop = groupBy(instructions, (row) => row.stopId);
-  const stopsByTrip = groupBy(stops, (row) => row.tripId);
-  const transportsByTrip = groupBy(transports, (row) => row.tripId);
-  return trips.map((trip) => ({
+type TripRows = {
+  trips: TripRow[];
+  stops: StopRow[];
+  transports: TransportRow[];
+  instructions: InstructionRow[];
+  attachments: AttachmentRow[];
+};
+
+/** `viewerLinkId` is set for a guest: it marks what their link added and leaves out reminders. */
+function toAttachment(
+  { id, name, contentType, size, addedByLinkId }: AttachmentRow,
+  viewerLinkId: string | undefined,
+): Attachment {
+  // The link id itself stays on the server.
+  const isMine = viewerLinkId !== undefined && { isMine: addedByLinkId === viewerLinkId };
+  return { id, name, contentType, size, ...isMine };
+}
+
+function toInstruction(
+  { addedByLinkId, remindKind, remindAt, ...row }: InstructionRow,
+  attachments: AttachmentRow[],
+  viewerLinkId: string | undefined,
+): Instruction {
+  const isGuest = viewerLinkId !== undefined;
+  return {
+    ...row,
+    mustKnow: row.mustKnow === 1,
+    done: row.done === 1,
+    attachments: attachments.map((attachment) => toAttachment(attachment, viewerLinkId)),
+    ...(isGuest
+      ? { isMine: addedByLinkId === viewerLinkId }
+      : { reminder: { kind: remindKind, at: remindAt } }),
+  };
+}
+
+export function assembleTrips(rows: TripRows, viewerLinkId?: string): Trip[] {
+  const attachmentsByInstruction = groupBy(rows.attachments, (row) => row.instructionId);
+  const instructionsByStop = groupBy(rows.instructions, (row) => row.stopId);
+  const stopsByTrip = groupBy(rows.stops, (row) => row.tripId);
+  const transportsByTrip = groupBy(rows.transports, (row) => row.tripId);
+  return rows.trips.map((trip) => ({
     ...trip,
     stops: (stopsByTrip.get(trip.id) ?? []).map(withoutTripId).map((stop) => ({
       ...stop,
-      instructions: (instructionsByStop.get(stop.id) ?? []).map(({ addedByLinkId, ...row }) => ({
-        ...row,
-        mustKnow: row.mustKnow === 1,
-        done: row.done === 1,
-        // The link id itself stays on the server.
-        ...(viewerLinkId !== undefined && { isMine: addedByLinkId === viewerLinkId }),
-      })),
+      instructions: (instructionsByStop.get(stop.id) ?? []).map((row) =>
+        toInstruction(row, attachmentsByInstruction.get(row.id) ?? [], viewerLinkId),
+      ),
     })),
     transports: (transportsByTrip.get(trip.id) ?? []).map(withoutTripId).map((transport) => ({
       ...transport,

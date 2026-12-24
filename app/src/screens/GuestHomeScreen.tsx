@@ -15,6 +15,7 @@ import { Page, PageTitle } from '../components/Page';
 import { StayRow, StopAddedBy } from '../components/StopDetails';
 import { TransportLink } from '../components/TransportLink';
 import { TransportProblem } from '../components/TransportProblem';
+import { TripMap } from '../components/TripMap';
 import { fitsNeighbours } from '../components/transportFit';
 import { useTrips } from '../state/trips';
 
@@ -103,6 +104,7 @@ export function GuestHomeScreen({ view }: { view: GuestView }) {
         </Link>
       )}
       <SavedNote />
+      <TripMap trip={trip} />
       {trip.stops.map((stop, index) => {
         const next = trip.stops[index + 1];
         const stopDates = schedule[index];

@@ -1,2 +1,6 @@
 # Copy to .dev.vars for local development. Use at least 16 characters. Production: wrangler secret put OWNER_PASSCODE
 OWNER_PASSCODE=replace-with-a-long-random-passcode
+# Optional, reminders are off without all three. Make a pair with: node scripts/vapid-keys.mjs
+# VAPID_PUBLIC_KEY=
+# VAPID_PRIVATE_KEY=
+# VAPID_SUBJECT=https://your-app-address.example

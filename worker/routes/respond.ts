@@ -6,16 +6,18 @@ import { accessTrip } from '../access';
 import { writeToTrip } from '../db/trips';
 import type { AppEnv } from '../env';
 
+/** `preview` is needed by changes that can move a reminder: the trip as the statements leave it. */
 export async function changeTrip(
   c: Context<AppEnv>,
   statements: (D1PreparedStatement | null)[],
+  preview?: (trip: Trip) => Trip,
 ): Promise<Trip> {
   const changes = statements.filter((statement) => statement !== null);
   const tripId = c.req.param('tripId');
   const principal = c.get('principal');
   const linkId = principal.kind === 'guest' ? principal.linkId : undefined;
   if (changes.length > 0 && tripId) {
-    await writeToTrip(c.env.DB, { tripId, now: c.get('clock'), statements: changes, linkId });
+    await writeToTrip(c.env.DB, { tripId, now: c.get('clock'), statements: changes, linkId, preview });
   }
   return accessTrip(c);
 }
@@ -23,7 +25,7 @@ export async function changeTrip(
 export async function saveAndRespond(
   c: Context<AppEnv>,
   statements: (D1PreparedStatement | null)[],
-  status: 200 | 201 = 200,
+  preview?: (trip: Trip) => Trip,
 ) {
-  return c.json(await changeTrip(c, statements), status);
+  return c.json(await changeTrip(c, statements, preview));
 }

@@ -6,11 +6,11 @@ import type { NewStop, Trip } from '../shared/trip';
 
 export const ORIGIN = 'https://planner.test';
 export const PASSCODE = 'test-passcode-long-enough';
-export const testEnv: Env = { DB: env.DB, OWNER_PASSCODE: PASSCODE };
+export const testEnv: Env = { DB: env.DB, FILES: env.FILES, OWNER_PASSCODE: PASSCODE };
 
 export type CallOptions = {
   body?: unknown;
-  rawBody?: string;
+  rawBody?: string | Uint8Array<ArrayBuffer>;
   cookie?: string;
   headers?: Record<string, string>;
   env?: Env;
@@ -30,9 +30,17 @@ export async function call(method: string, path: string, options: CallOptions = 
 }
 
 export async function resetDatabase(): Promise<void> {
-  await env.DB.batch(
-    ['trips', 'sessions', 'sign_in_attempts'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
-  );
+  const tables = [
+    'trips',
+    'sessions',
+    'sign_in_attempts',
+    'instruction_lists',
+    'push_subscriptions',
+    'job_state',
+  ];
+  await env.DB.batch(tables.map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+  const { objects } = await env.FILES.list();
+  if (objects.length > 0) await env.FILES.delete(objects.map(({ key }) => key));
 }
 
 export async function signIn(): Promise<string> {
@@ -64,3 +72,7 @@ export async function errorOf(response: Response) {
   const { error } = await readJson<{ error: { code: string; message: string; field?: string } }>(response);
   return { status: response.status, ...error };
 }
+
+/** The smallest contents that are recognised as these types. */
+export const PDF = new TextEncoder().encode('%PDF-1.7 test');
+export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);

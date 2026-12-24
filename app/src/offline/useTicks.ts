@@ -1,5 +1,5 @@
 // The queue of ticks: saved on the device first, then sent, also after a restart or a lost connection.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sendTicks, withTick, type PendingTick } from '../../../shared/tickQueue';
 import type { Trip } from '../../../shared/trip';
 import { api } from '../api/endpoints';
@@ -8,13 +8,15 @@ import type { Device } from './device';
 const NOT_KEPT = 'The tick could not be saved. Check your connection and try again.';
 
 export function useTicks(device: Device, replaceTrip: (trip: Trip) => void) {
-  const [pending, setPending] = useState<PendingTick[]>([]);
+  const [stored, setStored] = useState<PendingTick[]>([]);
+  /** Shown at once, but not called "waiting" yet: closing the app now would lose them. */
+  const [beingStored, setBeingStored] = useState<PendingTick[]>([]);
   const [tickError, setTickError] = useState<string | null>(null);
 
   const refresh = useCallback(
     () =>
       // Without device storage there is no queue to show; ticks are then sent straight away.
-      device.readTicks().then(setPending, () => undefined),
+      device.readTicks().then(setStored, () => undefined),
     [device],
   );
 
@@ -42,30 +44,39 @@ export function useTicks(device: Device, replaceTrip: (trip: Trip) => void) {
     async (tripId: string, instructionId: string, done: boolean) => {
       const tick = { tripId, instructionId, done, changedAt: new Date().toISOString() };
       setTickError(null);
-      setPending((current) => withTick(current, tick));
+      setBeingStored((current) => withTick(current, tick));
+      const settle = () => setBeingStored((current) => current.filter((other) => other !== tick));
       try {
         await device.saveTick(tick);
       } catch {
         const answer = await api.setDone(tick);
         if (answer.ok) replaceTrip(answer.data);
         else setTickError(NOT_KEPT);
-        setPending((current) => current.filter((other) => other !== tick));
+        settle();
         return;
       }
+      await refresh();
+      settle();
       device.tellOtherTabs({ type: 'ticks' });
       await send();
     },
-    [device, replaceTrip, send],
+    [device, refresh, replaceTrip, send],
   );
+
+  const forget = useCallback(() => {
+    setStored([]);
+    setBeingStored([]);
+  }, []);
 
   useEffect(() => {
     void refresh();
     return device.onOtherTab((message) => {
       if (message.type === 'ticks') void refresh();
       if (message.type === 'trip') replaceTrip(message.trip);
-      if (message.type === 'signedOut' || message.type === 'closed') setPending([]);
+      if (message.type === 'signedOut' || message.type === 'closed') forget();
     });
-  }, [device, refresh, replaceTrip]);
+  }, [device, forget, refresh, replaceTrip]);
 
-  return { pending, tickError, setDone, send, forget: useCallback(() => setPending([]), []) };
+  const pending = useMemo(() => beingStored.reduce(withTick, stored), [beingStored, stored]);
+  return { pending, waitingCount: stored.length, tickError, setDone, send, forget };
 }

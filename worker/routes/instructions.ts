@@ -7,13 +7,17 @@ import {
   newInstructionSchema,
   type DoneChange,
 } from '../../shared/trip';
+import { reminderSchema } from '../../shared/reminders';
 import { accessTrip, addedBy, checkMayDelete, instructionOf, stopOf } from '../access';
+import { deleteFiles, fileKeys } from '../db/attachments';
+import { setReminder } from '../db/reminders';
 import { INSTRUCTION_COLUMNS } from '../db/rows';
 import { insertRow, updateRow } from '../db/statements';
 import type { AppEnv } from '../env';
 import type { D1Database } from '@cloudflare/workers-types/index';
 import { ApiError } from '../errors';
 import { parseBody } from '../validate';
+import { withInstructionChanges } from './preview';
 import { changeTrip, saveAndRespond } from './respond';
 
 const DEFAULTS = { moment: 'arrival', mustKnow: false } as const;
@@ -62,7 +66,15 @@ export function instructionRoutes() {
     .patch('/:tripId/instructions/:instructionId', async (c) => {
       const { id } = instructionOf(await accessTrip(c), c.req.param('instructionId'));
       const changes = await parseBody(c, instructionChangesSchema);
-      return saveAndRespond(c, [updateRow(c.env.DB, 'instructions', id, INSTRUCTION_COLUMNS, changes)]);
+      const update = updateRow(c.env.DB, 'instructions', id, INSTRUCTION_COLUMNS, changes);
+      return saveAndRespond(c, [update], (trip) => withInstructionChanges(trip, id, changes));
+    })
+    .put('/:tripId/instructions/:instructionId/reminder', async (c) => {
+      const { id } = instructionOf(await accessTrip(c), c.req.param('instructionId'));
+      const reminder = await parseBody(c, reminderSchema);
+      return saveAndRespond(c, [setReminder(c.env.DB, id, reminder)], (trip) =>
+        withInstructionChanges(trip, id, { reminder }),
+      );
     })
     .put('/:tripId/instructions/:instructionId/done', async (c) => {
       const { id } = instructionOf(await accessTrip(c), c.req.param('instructionId'));
@@ -73,6 +85,10 @@ export function instructionRoutes() {
       const instruction = instructionOf(await accessTrip(c), c.req.param('instructionId'));
       checkMayDelete(c, instruction);
       const { id } = instruction;
-      return saveAndRespond(c, [c.env.DB.prepare('DELETE FROM instructions WHERE id = ?').bind(id)]);
+      const keys = await fileKeys(c.env.DB, { instructionId: id });
+      const remove = c.env.DB.prepare('DELETE FROM instructions WHERE id = ?').bind(id);
+      const changed = await changeTrip(c, [remove]);
+      await deleteFiles(c.env, keys);
+      return c.json(changed);
     });
 }

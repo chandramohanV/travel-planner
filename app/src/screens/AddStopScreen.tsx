@@ -23,8 +23,9 @@ export function AddStopScreen({ trip }: { trip: Trip }) {
     const name = destination.name.trim();
     if (!name) return setError({ code: 'invalid', message: 'Add at least one destination.' });
     const timeZone = destination.timeZone ?? trip.stops.at(-1)?.timeZone ?? deviceTimeZone();
+    const { latitude = null, longitude = null } = destination;
     void save(
-      () => api.addStop(trip.id, { name, nights, timeZone }),
+      () => api.addStop(trip.id, { name, nights, timeZone, latitude, longitude }),
       (changed) => {
         replaceTrip(changed);
         navigate(`/trips/${trip.id}`);
@@ -41,7 +42,7 @@ export function AddStopScreen({ trip }: { trip: Trip }) {
           placeholder="Add a destination"
           value={destination.name}
           onChange={(name) => setDestination({ name })}
-          onPick={({ name, timeZone }) => setDestination({ name, timeZone })}
+          onPick={setDestination}
         />
         {destination.timeZone && <p className="quiet">Time zone: {destination.timeZone}</p>}
         <div className="inline-field">

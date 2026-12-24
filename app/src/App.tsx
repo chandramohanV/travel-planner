@@ -7,6 +7,7 @@ import { api } from './api/endpoints';
 import { ConnectionNotice } from './components/ConnectionNotice';
 import { Page, PageTitle } from './components/Page';
 import { SaveError } from './components/SaveError';
+import { forgetPush } from './offline/push';
 import { ownerDevice, saveTrips } from './offline/owner';
 import { useReconnect } from './offline/useReconnect';
 import { useRetry } from './offline/useRetry';
@@ -39,15 +40,16 @@ function LoadProblem({ error, onRetry }: { error: ApiError; onRetry: () => void 
 
 export function App() {
   const { session, load, replaceTrip, removeTrip, endSession } = useSession();
-  const { pending, tickError, setDone, send, forget } = useTicks(ownerDevice, replaceTrip);
+  const { pending, waitingCount, tickError, setDone, send, forget } = useTicks(ownerDevice, replaceTrip);
   const current = session.status === 'signedIn' ? session : null;
   const isOnline = useIsOnline();
   const isSavedOnPhone = useSavedCopy(current?.trips ?? null, current?.fromPhone ?? null, saveTrips);
   const loads = current?.loads;
   const trips = useMemo(() => overlayTicks(current?.trips ?? [], pending), [current?.trips, pending]);
 
-  useReconnect(send, load, current?.isUnreachable ?? false);
-  useRetry(send, current !== null && !current.isExpired && pending.length > 0);
+  // The trips are asked for again on return to the app, so that what guests added shows up.
+  useReconnect(send, load, current !== null);
+  useRetry(send, current !== null && !current.isExpired && waitingCount > 0);
   useEffect(() => {
     if (loads !== undefined) void send();
   }, [loads, send]);
@@ -57,6 +59,8 @@ export function App() {
     if (!result.ok) return result;
     endSession();
     forget();
+    // Another person signing in on this device must not get these reminders.
+    await forgetPush().catch(() => undefined);
     // Clearing only fails where storage does not work, and then nothing was stored.
     await ownerDevice.clear().catch(() => undefined);
     ownerDevice.tellOtherTabs({ type: 'signedOut' });
@@ -81,7 +85,7 @@ export function App() {
     removeTrip,
     signOut,
     setDone: (tripId, instructionId, done) => void setDone(tripId, instructionId, done),
-    unsentTicks: pending.length,
+    unsentTicks: waitingCount,
     isOffline: !isOnline || isUnreachable,
     isSavedOnPhone,
   };

@@ -26,6 +26,20 @@ const PROTECTED_ROUTES = [
   ['POST', '/api/trips/t/share-links'],
   ['DELETE', '/api/trips/t/share-links/l'],
   ['GET', '/api/export?format=json'],
+  ['POST', '/api/trips/t/copy'],
+  ['POST', '/api/trips/t/stops/s/lists/l'],
+  ['PUT', '/api/trips/t/instructions/i/reminder'],
+  ['POST', '/api/trips/t/instructions/i/attachments'],
+  ['GET', '/api/trips/t/attachments/a'],
+  ['DELETE', '/api/trips/t/attachments/a'],
+  ['GET', '/api/lists'],
+  ['POST', '/api/lists'],
+  ['PUT', '/api/lists/l'],
+  ['DELETE', '/api/lists/l'],
+  ['GET', '/api/reminders/config'],
+  ['GET', '/api/reminders/due'],
+  ['POST', '/api/reminders/subscriptions'],
+  ['DELETE', '/api/reminders/subscriptions'],
   ['GET', '/api/unknown'],
 ] as const;
 
@@ -67,7 +81,7 @@ describe('signing in', () => {
 
   it('ends every session when the passcode changes', async () => {
     const cookie = await signIn();
-    const env = { DB: testEnv.DB, OWNER_PASSCODE: 'another-passcode-long-enough' };
+    const env = { ...testEnv, OWNER_PASSCODE: 'another-passcode-long-enough' };
     expect((await call('GET', '/api/trips', { cookie, env })).status).toBe(401);
     expect((await call('GET', '/api/trips', { cookie })).status).toBe(200);
   });
@@ -98,7 +112,7 @@ describe('signing in', () => {
   });
 
   it.each([undefined, 'fifteen-chars!!'])('refuses everyone when the passcode is %s', async (secret) => {
-    const env = { DB: testEnv.DB, OWNER_PASSCODE: secret };
+    const env = { ...testEnv, OWNER_PASSCODE: secret };
     const response = await call('POST', '/api/session', { env, body: { passcode: secret ?? 'x' } });
     const error = await errorOf(response);
     expect(error).toMatchObject({ status: 403, code: 'not_allowed' });

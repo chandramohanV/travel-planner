@@ -4,12 +4,14 @@ import { plural } from '../../shared/format';
 import { MAX_STOPS, newStopSchema, stopChangesSchema, stopOrderSchema, type Trip } from '../../shared/trip';
 import { stopLosses } from '../../shared/tripView';
 import { accessTrip, addedBy, stopOf } from '../access';
+import { deleteFiles, fileKeys } from '../db/attachments';
 import { STOP_COLUMNS } from '../db/rows';
 import { updateRow } from '../db/statements';
 import { deleteStopStatements, insertStop } from '../db/trips';
 import type { AppEnv } from '../env';
 import { ApiError } from '../errors';
 import { parseBody } from '../validate';
+import { withStopChanges, withStopOrder, withoutStop } from './preview';
 import { changeTrip, saveAndRespond } from './respond';
 
 const LAST_STOP = 'A trip needs at least one stop. Delete the trip instead.';
@@ -55,13 +57,17 @@ export function stopRoutes() {
     .patch('/:tripId/stops/:stopId', async (c) => {
       const stop = stopOf(await accessTrip(c), c.req.param('stopId'));
       const changes = await parseBody(c, stopChangesSchema);
-      return saveAndRespond(c, [updateRow(c.env.DB, 'stops', stop.id, STOP_COLUMNS, changes)]);
+      const update = updateRow(c.env.DB, 'stops', stop.id, STOP_COLUMNS, changes);
+      return saveAndRespond(c, [update], (trip) => withStopChanges(trip, stop.id, changes));
     })
     .delete('/:tripId/stops/:stopId', async (c) => {
       const trip = await accessTrip(c);
       const stopId = c.req.param('stopId');
       checkStopCanBeDeleted(trip, stopId, c.req.query('confirm') === 'true');
-      const changed = await changeTrip(c, deleteStopStatements(c.env.DB, trip.id, stopId));
+      const keys = await fileKeys(c.env.DB, { stopId });
+      const statements = deleteStopStatements(c.env.DB, trip.id, stopId);
+      const changed = await changeTrip(c, statements, (before) => withoutStop(before, stopId));
+      await deleteFiles(c.env, keys);
       // Still there: a parallel request removed the other stops after the check above.
       if (changed.stops.some(({ id }) => id === stopId)) throw new ApiError('invalid', LAST_STOP);
       return c.json(changed);
@@ -77,6 +83,6 @@ export function stopRoutes() {
           trip.id,
         ),
       );
-      return saveAndRespond(c, moves);
+      return saveAndRespond(c, moves, (before) => withStopOrder(before, stopIds));
     });
 }

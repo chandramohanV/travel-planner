@@ -1,12 +1,13 @@
 # Architecture
 
-React, TypeScript and Vite for the app. One Cloudflare Worker serves the app and its API. Cloudflare D1 stores the data.
+React, TypeScript and Vite for the app. One Cloudflare Worker serves the app and its API. Cloudflare D1 stores the data and a private R2 bucket (binding `FILES`) the attachments.
 
 | Folder | Holds |
 |---|---|
 | `shared/` | The data model, input schemas and pure rules (dates, map links). Used by both sides. |
 | `worker/` | The API: `index.ts` wires routes, everything else is plain functions that receive what they need |
 | `app/` | The React app |
+| `scripts/` | `vapid-keys.mjs` prints a new pair of Web Push keys |
 | `migrations/` | D1 migrations, numbered, never edited after they are deployed |
 | `test/` | Vitest tests of shared rules and of the API in the Workers runtime |
 | `e2e/` | Playwright tests on a 390 px phone |
@@ -41,8 +42,22 @@ Codes: `not_signed_in` 401, `wrong_passcode` 401, `too_many_attempts` 429, `not_
 | `POST /api/trips/:tripId/share-links` | `{ guestName, role }` | 201 `{ link, token }`, owner only. The token is never shown again. |
 | `DELETE /api/trips/:tripId/share-links/:linkId` | | 204, stops sharing with that person |
 | `GET /api/guest` | | `GuestView`: `{ guestName, role, closesAt, trip }`, guests only |
-| `GET /api/places?q=` | | `{ places: { name, region, country, timeZone }[] }`, looked up at Open-Meteo |
-| `GET /api/export?format=text` or `json` | | A download with every trip, stop, transport and instruction |
+| `GET /api/places?q=` | | `{ places: { name, region, country, timeZone, latitude, longitude }[] }`, looked up at Open-Meteo. Latitude and longitude are both numbers or both null. |
+| `GET /api/export?format=text` or `json` | | A download with every trip, stop, transport and instruction, and every saved list (`{ trips, lists }`). Files are listed by name only. |
+| `POST /api/trips/:tripId/copy` | `{ startDate, name? }` | 201 `Trip`, owner only |
+| `GET /api/lists` | | `{ lists: InstructionList[] }` (`shared/lists.ts`), by name, owner only |
+| `POST /api/lists` | `{ name, items }`; an item is `{ text, detail?, moment?, mustKnow?, mapUrl? }` | 201 `InstructionList`, owner only |
+| `PUT /api/lists/:listId` | `{ name, items }`, replaces both | `InstructionList`, owner only |
+| `DELETE /api/lists/:listId` | | 204, owner only |
+| `POST /api/trips/:tripId/stops/:stopId/lists/:listId` | | 201 `Trip`, the items added after the stop's own, owner only |
+| `POST /api/trips/:tripId/instructions/:instructionId/attachments?name=` | The file itself as the body | 201 `Trip` |
+| `GET /api/trips/:tripId/attachments/:attachmentId` | | The file |
+| `DELETE /api/trips/:tripId/attachments/:attachmentId` | | `Trip` |
+| `PUT /api/trips/:tripId/instructions/:instructionId/reminder` | `{ kind, at? }`: `none`, `arrival`, `day_before` or `at`; `at` (local) only for `at` | `Trip`, owner only |
+| `GET /api/reminders/config` | | `{ enabled: true, publicKey }` or `{ enabled: false, publicKey: null, message }`, owner only |
+| `POST /api/reminders/subscriptions` | `PushSubscription.toJSON()` | 204, owner only |
+| `DELETE /api/reminders/subscriptions` | `{ endpoint }` | 204, owner only |
+| `GET /api/reminders/due?since=` | | `{ reminders: DueReminder[] }` (`shared/reminders.ts`), newest first, owner only. `since` is an ISO time in UTC. |
 
 ## Rules worth knowing
 
@@ -73,7 +88,7 @@ A local time that occurs twice (clocks go back) means the first one; one that do
 The app opens a link as `/g#<token>`, so the token is never part of a URL sent to the server, and sends it as `Authorization: Guest <token>`. Only its hash is stored.
 
 - **Who:** a request with that header is a guest's, even with the owner's cookie. The link and its role are read on every request.
-- **What:** guests reach only the routes listed in `worker/auth/guest.ts` (`GUEST_ROUTES`); a new route is closed to them until listed. "Can view" reads the trip. "Can edit" also adds and changes stops and instructions, ticks, reorders stops, adds and changes transport, and looks up places. It deletes only instructions added through that same link (`isMine` in answers to a guest). It never changes the trip's name or start date, or deletes the trip, a stop or transport. Another trip is `not_found`, like one that does not exist.
+- **What:** guests reach only the routes listed in `worker/auth/guest.ts` (`GUEST_ROUTES`); a new route is closed to them until listed. "Can view" reads the trip. "Can edit" also adds and changes stops and instructions, ticks, reorders stops, adds and changes transport, looks up places and adds files (see Attachments). Lists, copying and reminders are the owner's. It deletes only instructions added through that same link (`isMine` in answers to a guest). It never changes the trip's name or start date, or deletes the trip, a stop or transport. Another trip is `not_found`, like one that does not exist.
 - **Closing:** at midnight after the last day, on the last stop's clocks. It is judged on every guest request and on the trip as it is before every change, then stored, so changing dates never reopens a link.
 - **Closed:** `link_closed` with no trip data: "This trip has ended." after closing, "This link no longer works." when stopped, unknown or the trip is deleted.
 - **Guessing:** unknown tokens count towards a limit of ten in 15 minutes per address. A known token is never blocked by it.
@@ -95,3 +110,36 @@ The app opens a link as `/g#<token>`, so the token is never part of a URL sent t
 - **Signing out** removes the stored trips and ticks in every tab, after asking when ticks are unsent. An ended session removes nothing.
 - **Known limit:** a phone that stays offline keeps showing its copy, also after the passcode was changed elsewhere.
 - **Emergency number:** it is a `tel:` link only when the text is one number; anything else is shown as typed.
+
+## Lists, copies and locations
+
+- `NewTrip` stops take `listIds` (up to 10): the items of those lists become the stop's instructions.
+- A list is added whole or not at all; a stop still holds at most 200 instructions. At most 100 lists.
+- A copy shifts every date and local time by the same number of days. Nothing is ticked, booked or shared; ticket links and attachments are left out; reminders are kept and shifted.
+- A stop's `latitude` and `longitude` are set together or cleared together (both `null`). Changing the name does not touch them.
+
+## Fields added to a Trip
+
+The server always sends them; trips saved on a phone by an older app version lack them, so their types are optional.
+
+- `Stop.latitude`, `Stop.longitude`
+- `Instruction.attachments`: `{ id, name, contentType, size, isMine? }[]`, oldest first
+- `Instruction.reminder`: `{ kind, at }`, for the owner only
+
+## Attachments
+
+- **Accepted:** PDF, JPEG, PNG, WebP and HEIC, decided by the first bytes of the content. At most 10 MB (counted while reading), 10 per instruction, 100 MB stored per guest link and 5 GB together. Limits and types: `shared/attachments.ts`.
+- **Storage:** R2 bucket `travel-planner-files`, random keys. Names are plain text in D1.
+- **Serving:** through the Worker, checked like every request: `Content-Disposition: inline` with the name as in RFC 5987, a CSP that allows nothing (sandboxed too, except for PDFs), `nosniff`, `no-store`. A guest has to fetch with the `Authorization` header and show a blob URL.
+- **Guests:** "can view" opens files; "can edit" also adds them and deletes the ones added through the same link. A guest cannot delete their instruction once someone else added a file to it.
+- **Removal:** deleting a file, instruction, stop or trip removes the objects after the rows. A daily job removes objects older than a day that no row points at, up to 1,000 per run, continuing where it stopped.
+
+## Reminders
+
+- **Instant:** "arrival" is 09:00 on the arrival day; "day_before" 18:00 the day before the instruction's `at`, or before arrival without one; "at" the chosen time. All on the stop's clocks.
+- **Stored:** `remind_at_utc` is recalculated by `reminderStatements` in the same batch as every write that can move it (the `preview` argument of `writeToTrip`). A new route that moves dates, zones, order, `at` or a reminder must pass it.
+- **Sending:** every minute due reminders are claimed in one statement (at most 50), then each subscribed browser gets one push without payload. Ticked instructions and reminders more than 12 hours late are skipped. A moved reminder is sent again. A reminder set, moved or copied to a moment already past is never sent.
+- **Failures:** 404 and 410 remove the subscription. If no browser accepted and at least one failed or refused for another reason, the claim is given back and tried again for up to 12 hours.
+- **Service worker:** on a push, fetch `GET /api/reminders/due` (session cookie) and always show a notification. It lists unticked reminders claimed in the last 15 minutes, or after `since` (at most 12 hours back). Use `instructionId` as the notification tag, so that each reminder is shown once.
+- **Subscriptions:** only `https` endpoints of `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, `web.push.apple.com` and `*.push.apple.com`; redirects are not followed; the newest 20 are kept.
+- **Setup:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secret) and `VAPID_SUBJECT` (the app's https address). Without all three, reminders are off and `config` says so.

@@ -3,17 +3,21 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { authenticate, refuseOtherSites } from './auth/middleware';
-import type { AppEnv, Dependencies } from './env';
+import type { AppEnv, Dependencies, Env } from './env';
 import { ApiError, errorResponse } from './errors';
+import { attachmentRoutes } from './routes/attachments';
 import { exportRoutes } from './routes/export';
 import { guestRoutes } from './routes/guest';
 import { instructionRoutes } from './routes/instructions';
+import { listRoutes, stopListRoutes } from './routes/lists';
 import { placeRoutes } from './routes/places';
+import { reminderRoutes } from './routes/reminders';
 import { sessionRoutes } from './routes/session';
 import { shareLinkRoutes } from './routes/shareLinks';
 import { stopRoutes } from './routes/stops';
 import { transportRoutes } from './routes/transports';
 import { tripRoutes } from './routes/trips';
+import { runScheduled } from './scheduled';
 
 const MAX_BODY_BYTES = 100 * 1024;
 
@@ -23,10 +27,16 @@ const securityHeaders = createMiddleware<AppEnv>(async (c, next) => {
   c.res.headers.set('X-Content-Type-Options', 'nosniff');
 });
 
-const limitBody = bodyLimit({
+const limitJsonBody = bodyLimit({
   maxSize: MAX_BODY_BYTES,
   onError: () => errorResponse(new ApiError('invalid', 'That is too much text to save at once.')),
 });
+
+/** Uploads count their own bytes against the larger file limit. */
+const UPLOAD_PATH = /^\/api\/trips\/[^/]+\/instructions\/[^/]+\/attachments$/;
+const limitBody = createMiddleware<AppEnv>(async (c, next) =>
+  c.req.method === 'POST' && UPLOAD_PATH.test(c.req.path) ? next() : limitJsonBody(c, next),
+);
 
 export function createApp(dependencies: Dependencies) {
   const app = new Hono<AppEnv>().basePath('/api');
@@ -37,6 +47,10 @@ export function createApp(dependencies: Dependencies) {
   app.route('/trips', transportRoutes());
   app.route('/trips', instructionRoutes());
   app.route('/trips', shareLinkRoutes());
+  app.route('/trips', stopListRoutes());
+  app.route('/trips', attachmentRoutes());
+  app.route('/lists', listRoutes(dependencies));
+  app.route('/reminders', reminderRoutes());
   app.route('/guest', guestRoutes());
   app.route('/places', placeRoutes(dependencies));
   app.route('/export', exportRoutes());
@@ -49,4 +63,10 @@ export function createApp(dependencies: Dependencies) {
   return app;
 }
 
-export default createApp({ fetch: (url, init) => fetch(url, init), now: () => new Date() });
+const dependencies: Dependencies = { fetch: (url, init) => fetch(url, init), now: () => new Date() };
+const app = createApp(dependencies);
+
+export default {
+  fetch: app.fetch,
+  scheduled: ({ cron }: { cron: string }, env: Env) => runScheduled(cron, env, dependencies),
+};

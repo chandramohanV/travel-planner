@@ -20,13 +20,38 @@ describe('GET /api/places', () => {
     const response = await search((url, init) => {
       requested.push({ url, init });
       const results = [
-        { name: 'Rome', admin1: 'Lazio', country: 'Italy', timezone: 'Europe/Rome' },
+        {
+          name: 'Rome',
+          admin1: 'Lazio',
+          country: 'Italy',
+          timezone: 'Europe/Rome',
+          latitude: 41.89,
+          longitude: 12.48,
+        },
+        { name: 'Unplaced', timezone: 'Europe/Rome' },
         { name: 'Nowhere' },
       ];
       return Promise.resolve(Response.json({ results }));
     }, 'Rome & co');
     expect(await response.json()).toEqual({
-      places: [{ name: 'Rome', region: 'Lazio', country: 'Italy', timeZone: 'Europe/Rome' }],
+      places: [
+        {
+          name: 'Rome',
+          region: 'Lazio',
+          country: 'Italy',
+          timeZone: 'Europe/Rome',
+          latitude: 41.89,
+          longitude: 12.48,
+        },
+        {
+          name: 'Unplaced',
+          region: '',
+          country: '',
+          timeZone: 'Europe/Rome',
+          latitude: null,
+          longitude: null,
+        },
+      ],
     });
     expect(requested[0]?.url).toBe(
       'https://geocoding-api.open-meteo.com/v1/search?name=Rome+%26+co&count=5&language=en&format=json',
@@ -63,7 +88,7 @@ describe('GET /api/export', () => {
     expect(await text.text()).toContain('Rome (2027-05-01 to 2027-05-03, 2 nights, Europe/Rome)');
     const json = await send('GET', '/api/export?format=json');
     expect(json.headers.get('Content-Disposition')).toBe('attachment; filename="travel-plan.json"');
-    expect(await json.json()).toEqual({ trips: [trip] });
+    expect(await json.json()).toEqual({ trips: [trip], lists: [] });
   });
 
   it('refuses an unknown format', async () => {

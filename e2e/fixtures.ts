@@ -1,4 +1,5 @@
 // Shared setup: a signed-in page and trips created through the API, so tests stay independent.
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
 import type { NewStop, NewTrip, Trip } from '../shared/trip';
 
@@ -8,11 +9,33 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     await signIn(page.request);
     await page.route('**/api/places?*', (route) => route.fulfill({ json: { places: [] } }));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ contentType: 'image/png', body: PIXEL }),
+    );
     await use(page);
   },
 });
 
 export { expect };
+
+/** A one-pixel PNG: a map tile and a photo to attach. */
+export const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** Accessible, and not wider than the smallest phone. */
+export async function checkScreen(page: Page, name: string) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => `${name}: ${v.id} ${v.nodes[0]?.html}`)).toEqual([]);
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 700 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow, `${name} scrolls sideways at 320 px`).toBeLessThanOrEqual(0);
+  if (viewport) await page.setViewportSize(viewport);
+}
 
 export async function signIn(request: APIRequestContext): Promise<void> {
   const response = await request.post('/api/session', { data: { passcode: PASSCODE } });

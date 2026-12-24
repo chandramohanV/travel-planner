@@ -1,5 +1,6 @@
 // The one way a route gets hold of a trip and of the things inside it.
 import type { Context } from 'hono';
+import type { Attachment } from '../shared/attachments';
 import type { Instruction, Stop, Trip } from '../shared/trip';
 import { closeLinksIfEnded, linkClosed } from './db/shareLinks';
 import { findTrip } from './db/trips';
@@ -25,9 +26,12 @@ export async function accessTrip(c: Context<AppEnv>, tripId = c.req.param('tripI
   return trip;
 }
 
-export function checkMayDelete(c: Context<AppEnv>, { isMine }: Instruction): void {
-  if (c.get('principal').kind === 'guest' && !isMine) {
-    throw new ApiError('not_allowed', 'You can only delete instructions that you added.');
+export function checkMayDelete(c: Context<AppEnv>, { isMine, attachments = [] }: Instruction): void {
+  if (c.get('principal').kind !== 'guest') return;
+  if (!isMine) throw new ApiError('not_allowed', 'You can only delete instructions that you added.');
+  // Deleting it would take the files with it.
+  if (attachments.some((attachment) => !attachment.isMine)) {
+    throw new ApiError('not_allowed', 'Someone else added a file to this, so only the owner can delete it.');
   }
 }
 
@@ -47,4 +51,13 @@ export function instructionOf(trip: Trip, instructionId: string): Instruction {
   const instruction = trip.stops.flatMap((stop) => stop.instructions).find(({ id }) => id === instructionId);
   if (!instruction) throw new ApiError('not_found', 'This instruction is not part of the trip.');
   return instruction;
+}
+
+export function attachmentOf(trip: Trip, attachmentId: string): Attachment {
+  const attachment = trip.stops
+    .flatMap((stop) => stop.instructions)
+    .flatMap((instruction) => instruction.attachments ?? [])
+    .find(({ id }) => id === attachmentId);
+  if (!attachment) throw new ApiError('not_found', 'This file is not part of the trip.');
+  return attachment;
 }

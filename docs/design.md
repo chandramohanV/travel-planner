@@ -67,6 +67,15 @@ Later parts stay out of the app until their phase.
 | Filled-in trip per phase | `Final1.html` to `Final5.html` | 1 to 5 | |
 | Filled-in single destination | `FinalSingle.html` | 4 | |
 
+- **Microphone button** (computers only): 44 px wide beside the field, yellow while listening, with "Listening" and the words heard so far underneath
+
+Built differently from the drawings in phase 4:
+
+- "Search all trips" is on the Trips screen as well as "Search this trip" on a trip.
+- An instruction shows the names of its files, so that each opens with one tap, instead of "File attached".
+- The map shows the stops only, so a one-stop trip has one marker. It has zoom buttons, and names are in the route below rather than on the map.
+- "Copy trip", "Saved lists" and a stop's lists are screens that were not drawn.
+
 Built differently from the drawings in phase 3:
 
 - The closed page gives no closing date, because the spec says a guest sees only that the trip has ended.

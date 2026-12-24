@@ -1,4 +1,5 @@
 // Adding, editing or removing the transport from one stop to another.
+import { SpeechTextarea } from '../components/SpeechField';
 import { useRef, useState, type FormEvent } from 'react';
 import { TRANSPORT_MODES, type Stop, type TransportMode, type Trip } from '../../../shared/trip';
 import { api } from '../api/endpoints';
@@ -95,12 +96,13 @@ export function TransportScreen({ trip, from, to }: { trip: Trip; from: Stop; to
         </label>
         <Field label="Note (optional)">
           {(props) => (
-            <textarea
+            <SpeechTextarea
               {...props}
               rows={2}
               maxLength={2000}
               value={values.note}
-              onChange={(event) => set('note', event.target.value)}
+              speechLabel="transport note"
+              onValue={(value) => set('note', value)}
             />
           )}
         </Field>

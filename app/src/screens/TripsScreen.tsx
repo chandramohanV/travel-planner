@@ -9,6 +9,8 @@ import { stillToDo } from '../../../shared/onTheRoad';
 import { exportUrl } from '../api/endpoints';
 import { BottomBar } from '../components/BottomBar';
 import { DestinationBoard } from '../components/DestinationBoard';
+import { DeviceReminders } from '../components/DeviceReminders';
+import { Search } from '../components/Search';
 import { Page, PageTitle } from '../components/Page';
 import { SignOutButton } from '../components/SignOutButton';
 import { useTrips } from '../state/trips';
@@ -73,7 +75,8 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function TripsScreen() {
-  const { trips, isOffline } = useTrips();
+  const { access, trips, isOffline } = useTrips();
+  const isOwner = access === 'owner';
   const now = new Date();
   const { current, next, later, past } = groupTrips(trips, now);
 
@@ -88,6 +91,7 @@ export function TripsScreen() {
           </Link>
         </div>
       )}
+      {isOwner && trips.length > 0 && <Search trips={trips} label="Search all trips" />}
       {current.length > 0 && (
         <Group title="Now">
           {current.map((trip) => (
@@ -122,6 +126,12 @@ export function TripsScreen() {
           </ul>
         </Group>
       )}
+      <Group title="Plan faster">
+        <Link className="text-link" to="/lists">
+          Saved lists
+        </Link>
+        <DeviceReminders />
+      </Group>
       <Group title="Your data">
         <div className="account">
           {!isOffline && (

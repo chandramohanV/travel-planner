@@ -1,5 +1,7 @@
 // Renaming a trip, moving its start date, or deleting it.
+import { SpeechInput } from '../components/SpeechField';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { isDate } from '../../../shared/dates';
 import { plural } from '../../../shared/format';
 import type { Trip } from '../../../shared/trip';
@@ -49,12 +51,13 @@ export function EditTripScreen({ trip }: { trip: Trip }) {
       <form className="form" onSubmit={submit} noValidate>
         <Field label="Trip name" error={errors.name}>
           {(props) => (
-            <input
+            <SpeechInput
               {...props}
               type="text"
               maxLength={200}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              speechLabel="trip name"
+              onValue={setName}
             />
           )}
         </Field>
@@ -68,6 +71,9 @@ export function EditTripScreen({ trip }: { trip: Trip }) {
           Save trip
         </button>
       </form>
+      <Link className="text-link" to={`${tripPath}/copy`}>
+        Copy trip
+      </Link>
       <DeleteButton
         label="Delete trip"
         title={`Delete ${trip.name}?`}

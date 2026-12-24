@@ -8,7 +8,7 @@ import { checkGuestMayUse, GUEST_ROUTES } from '../worker/auth/guest';
 import { writeToTrip } from '../worker/db/trips';
 import type { AppEnv } from '../worker/env';
 import { createApp } from '../worker/index';
-import { call, errorOf, ORIGIN, readJson, resetDatabase, signIn, stopInput, testEnv } from './api';
+import { call, errorOf, ORIGIN, PDF, readJson, resetDatabase, signIn, stopInput, testEnv } from './api';
 
 // The trip runs from 1 to 5 May 2027 in Rome, so its links close at 2027-05-05T22:00Z.
 const BEFORE = '2027-04-01T12:00:00Z';
@@ -52,9 +52,20 @@ async function sharedTrip() {
   const [rome = '', florence = ''] = created.stops.map((stop) => stop.id);
   const trip = await ownerTrip('POST', `${base}/stops/${rome}/instructions`, { text: 'Secret code' });
   const note = `${base}/instructions/${trip.stops[0]?.instructions[0]?.id}`;
+  const uploaded = await readJson<Trip>(
+    await call('POST', `${note}/attachments?name=ticket.pdf`, {
+      cookie,
+      dependencies,
+      rawBody: PDF,
+    }),
+  );
+  const file = `${base}/attachments/${uploaded.stops[0]?.instructions[0]?.attachments?.[0]?.id}`;
+  const list = await readJson<{ id: string }>(
+    await owner('POST', '/api/lists', { name: 'Secret list', items: [{ text: 'Passport' }] }),
+  );
   const view = await share(created.id, 'view', 'Vic');
   const edit = await share(created.id, 'edit', 'Eddie');
-  return { id: created.id, base, rome, florence, note, view, edit };
+  return { id: created.id, base, rome, florence, note, file, listId: list.id, view, edit };
 }
 type Shared = Awaited<ReturnType<typeof sharedTrip>>;
 
@@ -98,6 +109,22 @@ const ROUTES: Row[] = [
   ['DELETE', (t) => t.note, undefined, [401, 403, 403, 404]],
   ['GET', () => '/api/places?q=rome', undefined, [401, 403, 200, 200]],
   ['GET', () => '/api/export?format=json', undefined, OWNER_ONLY],
+  ['POST', (t) => `${t.base}/copy`, { startDate: '2027-07-01' }, OWNER_ONLY],
+  ['POST', (t) => `${t.base}/stops/${t.rome}/lists/${t.listId}`, undefined, OWNER_ONLY],
+  ['PUT', (t) => `${t.note}/reminder`, { kind: 'arrival' }, OWNER_ONLY],
+  ['GET', (t) => t.file, undefined, [401, 200, 200, 404]],
+  // A body that is no accepted file: an edit guest gets as far as the content check.
+  ['POST', (t) => `${t.note}/attachments`, 'text', EDITING(400)],
+  // The owner's file: no guest may delete it.
+  ['DELETE', (t) => t.file, undefined, [401, 403, 403, 404]],
+  ['GET', () => '/api/lists', undefined, OWNER_ONLY],
+  ['POST', () => '/api/lists', {}, OWNER_ONLY],
+  ['PUT', (t) => `/api/lists/${t.listId}`, {}, OWNER_ONLY],
+  ['DELETE', (t) => `/api/lists/${t.listId}`, undefined, OWNER_ONLY],
+  ['GET', () => '/api/reminders/config', undefined, OWNER_ONLY],
+  ['GET', () => '/api/reminders/due', undefined, OWNER_ONLY],
+  ['POST', () => '/api/reminders/subscriptions', {}, OWNER_ONLY],
+  ['DELETE', () => '/api/reminders/subscriptions', {}, OWNER_ONLY],
   ['GET', () => '/api/unknown', undefined, OWNER_ONLY],
 ];
 
