@@ -24,6 +24,8 @@ export default tseslint.config(
         self: 'readonly',
         caches: 'readonly',
         fetch: 'readonly',
+        AbortSignal: 'readonly',
+        Response: 'readonly',
         URL: 'readonly',
         SHELL_VERSION: 'readonly',
         SHELL_FILES: 'readonly',

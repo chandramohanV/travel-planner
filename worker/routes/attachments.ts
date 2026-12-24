@@ -32,6 +32,11 @@ async function refusal(c: Context<AppEnv>, instruction: Instruction, size: numbe
   return new ApiError('invalid', 'There is no room for more files.');
 }
 
+/** Chrome refuses to show a PDF in a sandbox; anything else stays in one. */
+function contentPolicy(contentType: string): string {
+  return contentType === 'application/pdf' ? "default-src 'none'" : "default-src 'none'; sandbox";
+}
+
 async function readUpload(c: Context<AppEnv>) {
   const stream = c.req.raw.body;
   const bytes = stream && (await readAtMost(stream, MAX_ATTACHMENT_BYTES));
@@ -85,7 +90,7 @@ export function attachmentRoutes() {
         'Content-Type': contentType,
         'Content-Length': String(size),
         'Content-Disposition': contentDisposition(name),
-        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Content-Security-Policy': contentPolicy(contentType),
       });
     })
     .delete(PATH, async (c) => {

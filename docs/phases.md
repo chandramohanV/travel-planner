@@ -62,11 +62,11 @@ Finish one phase before starting the next. Tick a line only after checking it.
 
 **Done when:**
 
-- [ ] A new trip made from a saved list needs no retyping of the usual items
-- [ ] Search finds any instruction by a word in it
-- [ ] The map shows every stop that has a location
-- [ ] A reminder arrives at the right local time
-- [ ] A guest can open an attachment only while their link is open
+- [x] A new trip made from a saved list needs no retyping of the usual items
+- [x] Search finds any instruction by a word in it
+- [x] The map shows every stop that has a location
+- [x] A reminder arrives at the right local time
+- [x] A guest can open an attachment only while their link is open
 
 ## Phase 5: only if you miss it
 

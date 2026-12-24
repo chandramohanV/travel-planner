@@ -131,7 +131,7 @@ The server always sends them; trips saved on a phone by an older app version lac
 
 - **Accepted:** PDF, JPEG, PNG, WebP and HEIC, decided by the first bytes of the content. At most 10 MB (counted while reading), 10 per instruction, 100 MB stored per guest link and 5 GB together. Limits and types: `shared/attachments.ts`.
 - **Storage:** R2 bucket `travel-planner-files`, random keys. Names are plain text in D1.
-- **Serving:** through the Worker, checked like every request: `Content-Disposition: inline` with the name as in RFC 5987, a sandboxing CSP, `nosniff`, `no-store`. A guest has to fetch with the `Authorization` header and show a blob URL.
+- **Serving:** through the Worker, checked like every request: `Content-Disposition: inline` with the name as in RFC 5987, a CSP that allows nothing (sandboxed too, except for PDFs), `nosniff`, `no-store`. A guest has to fetch with the `Authorization` header and show a blob URL.
 - **Guests:** "can view" opens files; "can edit" also adds them and deletes the ones added through the same link. A guest cannot delete their instruction once someone else added a file to it.
 - **Removal:** deleting a file, instruction, stop or trip removes the objects after the rows. A daily job removes objects older than a day that no row points at, up to 1,000 per run, continuing where it stopped.
 

@@ -1,5 +1,6 @@
 // Who can open a trip: the links there are, stopping one, and making a new one.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { SpeechInput } from '../components/SpeechField';
 import { lastDay } from '../../../shared/dates';
 import { formatWeekday } from '../../../shared/format';
 import { guestLinkUrl } from '../../../shared/guestLink';
@@ -173,13 +174,14 @@ export function ShareScreen({ trip }: { trip: Trip }) {
           <h2 className="section-heading">Share with someone else</h2>
           <Field label="Their name" error={form.nameError}>
             {(props) => (
-              <input
+              <SpeechInput
                 {...props}
                 type="text"
                 autoComplete="off"
                 maxLength={MAX_GUEST_NAME_LENGTH}
                 value={form.guestName}
-                onChange={(event) => form.setGuestName(event.target.value)}
+                speechLabel="their name"
+                onValue={form.setGuestName}
               />
             )}
           </Field>

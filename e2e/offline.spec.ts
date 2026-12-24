@@ -87,6 +87,32 @@ test('ticks made without a connection survive a reload and are sent later', asyn
   await expect(box(page, 'Pick up the keys')).toBeChecked();
 });
 
+test('a tick is called waiting only once the phone has stored it', async ({ page, context }) => {
+  // Holds back every write to the device, as a slow phone would.
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      const request = key === undefined ? put.call(this, value) : put.call(this, value, key);
+      if (this.name !== 'ticks') return request;
+      const until = performance.now() + 1500;
+      const keepOpen = () => {
+        if (performance.now() < until) this.count().onsuccess = keepOpen;
+      };
+      keepOpen();
+      return request;
+    };
+  });
+  const trip = await tripWithTwoInstructions(page, '2032-05-10');
+  await openAndSave(page, trip);
+  await context.setOffline(true);
+  await box(page, 'Pick up the keys').check();
+  await expect(box(page, 'Pick up the keys')).toBeChecked();
+  expect(await page.getByText('1 tick waiting to be sent.').isVisible()).toBe(false);
+  await expect(page.getByText('1 tick waiting to be sent.')).toBeVisible();
+  await page.reload();
+  await expect(box(page, 'Pick up the keys')).toBeChecked();
+});
+
 test('a session that ended keeps the waiting ticks until the next sign-in', async ({ page, context }) => {
   const trip = await tripWithTwoInstructions(page, '2032-06-10');
   await openAndSave(page, trip);

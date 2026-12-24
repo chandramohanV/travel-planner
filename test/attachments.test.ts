@@ -128,10 +128,18 @@ describe('opening', () => {
     expect(Object.fromEntries(response.headers)).toMatchObject({
       'content-type': 'application/pdf',
       'content-disposition': `inline; filename="V_ _1_ (x).pdf"; filename*=UTF-8''V%C3%A9%20%221%22%20%28x%29.pdf`,
-      'content-security-policy': "default-src 'none'; sandbox",
+      // No sandbox: Chrome would refuse to show the PDF.
+      'content-security-policy': "default-src 'none'",
       'x-content-type-options': 'nosniff',
       'cache-control': 'no-store',
     });
+  });
+
+  it('keeps a photo in a sandbox', async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    const id = await uploaded(png, 'photo.png');
+    const response = await client.send('GET', `${base}/attachments/${id}`);
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
   });
 
   it('works for a guest only while their link is open', async () => {

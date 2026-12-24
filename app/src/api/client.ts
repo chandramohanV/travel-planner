@@ -57,25 +57,61 @@ export async function request<T>(
   body?: unknown,
   { isRepeatable = method === 'GET' }: RequestOptions = {},
 ): Promise<Result<T>> {
-  let response: Response;
-  let payload: unknown;
   try {
-    response = await fetch(path, {
+    const response = await fetch(path, {
       method,
       headers: headersFor(body),
       credentials: guestToken ? 'omit' : 'same-origin',
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: isRepeatable ? AbortSignal.timeout(PATIENCE_MS) : undefined,
     });
-    const text = await response.text();
-    payload = text ? JSON.parse(text) : undefined;
+    return outcome<T>(response.status, await response.text());
   } catch {
     return { ok: false, error: UNREACHABLE };
   }
+}
+
+/** Reads an answer of the server and lets the app know when the session or the link is over. */
+function outcome<T>(status: number, text: string): Result<T> {
+  const payload: unknown = text ? JSON.parse(text) : undefined;
   // The server is trusted to answer in the shapes of docs/architecture.md.
-  if (response.ok) return { ok: true, data: payload as T };
+  if (status >= 200 && status < 300) return { ok: true, data: payload as T };
   const error = isErrorBody(payload) ? payload.error : UNEXPECTED;
   if (error.code === NOT_SIGNED_IN) signedOutListeners.forEach((listener) => listener());
   if (error.code === LINK_CLOSED) linkClosedListeners.forEach((listener) => listener(error));
   return { ok: false, error };
+}
+
+/** Sends a file as the body. XMLHttpRequest, because fetch cannot say how far an upload is. */
+export function upload<T>(path: string, file: Blob, onProgress: (share: number) => void): Promise<Result<T>> {
+  return new Promise((resolve) => {
+    const sending = new XMLHttpRequest();
+    sending.open('POST', path);
+    for (const [name, value] of Object.entries(headersFor(undefined))) sending.setRequestHeader(name, value);
+    sending.withCredentials = !guestToken;
+    sending.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    const unreachable = () => resolve({ ok: false, error: UNREACHABLE });
+    sending.onerror = unreachable;
+    sending.onload = () => {
+      try {
+        resolve(outcome<T>(sending.status, sending.responseText));
+      } catch {
+        unreachable();
+      }
+    };
+    sending.send(file);
+  });
+}
+
+/** A file behind a guest link: a plain link cannot carry the token, so it is fetched first. */
+export async function download(path: string): Promise<Result<Blob>> {
+  try {
+    const response = await fetch(path, { headers: headersFor(undefined), credentials: 'omit' });
+    if (!response.ok) return outcome<Blob>(response.status, await response.text());
+    return { ok: true, data: await response.blob() };
+  } catch {
+    return { ok: false, error: UNREACHABLE };
+  }
 }

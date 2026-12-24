@@ -3,6 +3,10 @@ import type { ReactNode } from 'react';
 import { Route, Routes, useLocation, useParams } from 'react-router';
 import type { Stop, Trip } from '../../shared/trip';
 import { tripTiming } from '../../shared/tripView';
+import { CopyTripScreen } from './screens/CopyTripScreen';
+import { ListEditScreen } from './screens/ListEditScreen';
+import { ListsScreen } from './screens/ListsScreen';
+import { StopListsScreen } from './screens/StopListsScreen';
 import { AddStopScreen } from './screens/AddStopScreen';
 import { BookingImportScreen } from './screens/BookingImportScreen';
 import { EditStopScreen } from './screens/EditStopScreen';
@@ -109,6 +113,16 @@ export function TripRoutes() {
     <Routes key={pathname}>
       <Route path="/" element={<TripsScreen />} />
       <Route path="/new" element={<NewTripScreen />} />
+      <Route path="/lists" element={<ListsScreen />} />
+      <Route path="/lists/:listId" element={<ListEditScreen />} />
+      <Route
+        path="/trips/:tripId/copy"
+        element={<WithTrip>{(trip) => <CopyTripScreen trip={trip} />}</WithTrip>}
+      />
+      <Route
+        path="/trips/:tripId/stops/:stopId/lists"
+        element={<WithStop>{(trip, stop) => <StopListsScreen trip={trip} stop={stop} />}</WithStop>}
+      />
       <Route path="/trips/:tripId" element={<WithTrip>{(trip) => <TripScreen trip={trip} />}</WithTrip>} />
       <Route
         path="/trips/:tripId/edit"

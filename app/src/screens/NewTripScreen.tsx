@@ -2,7 +2,8 @@
 import { useState, type FormEvent } from 'react';
 import { addDays, isDate, localDateTimeAt, scheduleStops } from '../../../shared/dates';
 import { formatShortDay, formatShortWeekday, plural } from '../../../shared/format';
-import { MAX_STOPS } from '../../../shared/trip';
+import type { InstructionList } from '../../../shared/lists';
+import { MAX_LISTS_PER_STOP, MAX_STOPS } from '../../../shared/trip';
 import { api } from '../api/endpoints';
 import { Icon } from '../components/Icon';
 import { NightsStepper } from '../components/NightsStepper';
@@ -13,12 +14,29 @@ import { deviceTimeZone } from '../state/timeZones';
 import { useScreenNavigate } from '../state/useScreenNavigate';
 import { useTrips } from '../state/trips';
 import { useSave } from '../state/useSave';
+import { useLists } from '../state/useLists';
 
-type DraftStop = { key: string; name: string; nights: number; timeZone: string };
+type DraftStop = {
+  key: string;
+  name: string;
+  nights: number;
+  timeZone: string;
+  latitude: number | null;
+  longitude: number | null;
+  listIds: string[];
+};
 
-function asStop({ name, timeZone }: Destination, previous: DraftStop | undefined): DraftStop {
-  const fallback = previous?.timeZone ?? deviceTimeZone();
-  return { key: crypto.randomUUID(), name: name.trim(), nights: 1, timeZone: timeZone ?? fallback };
+function asStop(destination: Destination, previous: DraftStop | undefined): DraftStop {
+  const { name, timeZone, latitude = null, longitude = null } = destination;
+  return {
+    key: crypto.randomUUID(),
+    name: name.trim(),
+    nights: 1,
+    timeZone: timeZone ?? previous?.timeZone ?? deviceTimeZone(),
+    latitude,
+    longitude,
+    listIds: [],
+  };
 }
 
 function summarise(startDate: string, stops: readonly DraftStop[]): string {
@@ -30,6 +48,37 @@ function summarise(startDate: string, stops: readonly DraftStop[]): string {
   return `${place}, ${plural(nights, 'night')}${home}`;
 }
 
+type ListChoiceProps = {
+  lists: InstructionList[] | null;
+  place: string;
+  chosen: string[];
+  onChange: (listIds: string[]) => void;
+};
+
+function ListChoice({ lists, place, chosen, onChange }: ListChoiceProps) {
+  if (!lists?.length) return null;
+  return (
+    <fieldset className="draft-stop__lists">
+      <legend>
+        Add saved lists<span className="visually-hidden"> to {place}</span>
+      </legend>
+      {lists.map((list) => (
+        <label key={list.id}>
+          <input
+            type="checkbox"
+            checked={chosen.includes(list.id)}
+            disabled={!chosen.includes(list.id) && chosen.length >= MAX_LISTS_PER_STOP}
+            onChange={(event) =>
+              onChange(event.target.checked ? [...chosen, list.id] : chosen.filter((id) => id !== list.id))
+            }
+          />
+          <span>{list.name}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export function NewTripScreen() {
   const navigate = useScreenNavigate();
   const { replaceTrip } = useTrips();
@@ -39,6 +88,7 @@ export function NewTripScreen() {
   const [stops, setStops] = useState<DraftStop[]>([]);
   const [draft, setDraft] = useState('');
   const { busy, error, setError, save } = useSave();
+  const { lists } = useLists();
   const schedule = isDate(startDate) ? scheduleStops(startDate, stops) : [];
   // A name that was typed but not added yet still counts, so it is never silently lost.
   const allStops =
@@ -51,8 +101,8 @@ export function NewTripScreen() {
     setError(null);
   }
 
-  function setNights(key: string, nights: number) {
-    setStops(stops.map((stop) => (stop.key === key ? { ...stop, nights } : stop)));
+  function change(key: string, changes: Partial<DraftStop>) {
+    setStops((current) => current.map((stop) => (stop.key === key ? { ...stop, ...changes } : stop)));
   }
 
   function submit(event: FormEvent) {
@@ -62,7 +112,14 @@ export function NewTripScreen() {
     if (allStops.length === 0) return invalid('Add at least one destination.');
     const trip = {
       startDate,
-      stops: allStops.map(({ name, nights, timeZone }) => ({ name, nights, timeZone })),
+      stops: allStops.map(({ name, nights, timeZone, latitude, longitude, listIds }) => ({
+        name,
+        nights,
+        timeZone,
+        latitude,
+        longitude,
+        listIds,
+      })),
     };
     void save(
       () => api.createTrip(trip),
@@ -108,7 +165,13 @@ export function NewTripScreen() {
                   <NightsStepper
                     place={stop.name}
                     nights={stop.nights}
-                    onChange={(nights) => setNights(stop.key, nights)}
+                    onChange={(nights) => change(stop.key, { nights })}
+                  />
+                  <ListChoice
+                    lists={lists}
+                    place={stop.name}
+                    chosen={stop.listIds}
+                    onChange={(listIds) => change(stop.key, { listIds })}
                   />
                   <button
                     type="button"

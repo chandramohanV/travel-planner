@@ -1,4 +1,6 @@
 // The API routes of docs/architecture.md, as typed functions.
+import type { InstructionList, ListInput } from '../../../shared/lists';
+import type { Reminder, ReminderConfig } from '../../../shared/reminders';
 import type { CreatedShareLink, GuestView, NewShareLink, ShareLink } from '../../../shared/share';
 import type { PendingTick } from '../../../shared/tickQueue';
 import type {
@@ -10,10 +12,20 @@ import type {
   TransportInput,
   Trip,
   TripChanges,
+  TripCopy,
 } from '../../../shared/trip';
 import { request } from './client';
 
-export type Place = { name: string; region: string; country: string; timeZone: string };
+const listPath = (listId: string) => `/api/lists/${encodeURIComponent(listId)}`;
+
+export type Place = {
+  name: string;
+  region: string;
+  country: string;
+  timeZone: string;
+  latitude: number | null;
+  longitude: number | null;
+};
 
 const tripPath = (tripId: string) => `/api/trips/${encodeURIComponent(tripId)}`;
 const stopPath = (tripId: string, stopId: string) =>
@@ -22,6 +34,11 @@ const instructionPath = (tripId: string, id: string) =>
   `${tripPath(tripId)}/instructions/${encodeURIComponent(id)}`;
 const transportPath = (tripId: string, fromStopId: string, toStopId: string) =>
   `${tripPath(tripId)}/transports/${encodeURIComponent(fromStopId)}/${encodeURIComponent(toStopId)}`;
+
+export const attachmentPath = (tripId: string, attachmentId: string) =>
+  `${tripPath(tripId)}/attachments/${encodeURIComponent(attachmentId)}`;
+export const uploadPath = (tripId: string, instructionId: string, name: string) =>
+  `${instructionPath(tripId, instructionId)}/attachments?name=${encodeURIComponent(name)}`;
 
 export const exportUrl = (format: 'text' | 'json') => `/api/export?format=${format}`;
 
@@ -62,6 +79,22 @@ export const api = {
   stopSharing: (tripId: string, linkId: string) =>
     request<undefined>('DELETE', `${tripPath(tripId)}/share-links/${encodeURIComponent(linkId)}`),
   guestView: () => request<GuestView>('GET', '/api/guest'),
+  copyTrip: (tripId: string, copy: TripCopy) => request<Trip>('POST', `${tripPath(tripId)}/copy`, copy),
+  lists: () => request<{ lists: InstructionList[] }>('GET', '/api/lists'),
+  createList: (list: ListInput) => request<InstructionList>('POST', '/api/lists', list),
+  changeList: (listId: string, list: ListInput) => request<InstructionList>('PUT', listPath(listId), list),
+  deleteList: (listId: string) => request<undefined>('DELETE', listPath(listId)),
+  addList: (tripId: string, stopId: string, listId: string) =>
+    request<Trip>('POST', `${stopPath(tripId, stopId)}/lists/${encodeURIComponent(listId)}`),
+  deleteAttachment: (tripId: string, attachmentId: string) =>
+    request<Trip>('DELETE', attachmentPath(tripId, attachmentId)),
+  setReminder: (tripId: string, instructionId: string, reminder: Reminder) =>
+    request<Trip>('PUT', `${instructionPath(tripId, instructionId)}/reminder`, reminder),
+  reminderConfig: () => request<ReminderConfig>('GET', '/api/reminders/config'),
+  subscribe: (subscription: PushSubscriptionJSON) =>
+    request<undefined>('POST', '/api/reminders/subscriptions', subscription),
+  unsubscribe: (endpoint: string) =>
+    request<undefined>('DELETE', '/api/reminders/subscriptions', { endpoint }),
   places: (query: string) =>
     request<{ places: Place[] }>('GET', `/api/places?q=${encodeURIComponent(query)}`),
 };

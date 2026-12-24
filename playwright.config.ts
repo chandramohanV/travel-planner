@@ -1,7 +1,7 @@
 // Runs the end-to-end tests on a 390 px touch phone, against the built app with its own fresh database.
 import { defineConfig } from '@playwright/test';
 
-const PORT = 5199;
+const PORT = Number(process.env.E2E_PORT ?? 5199);
 const BASE_URL = `http://localhost:${PORT}`;
 /** Kept apart from .wrangler/state, so the developer's own local trips are never touched. */
 const STATE_DIR = '.wrangler/e2e-state';
