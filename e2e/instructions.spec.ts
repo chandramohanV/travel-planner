@@ -1,6 +1,6 @@
 // Writing instructions: Google Maps links, plain text and the export that holds everything.
 import { NOT_A_MAPS_LINK } from '../shared/mapsLink';
-import { addInstruction, addTransport, createTrip, expect, stop, test, unique } from './fixtures';
+import { addInstruction, addTransport, createTrip, expect, openTrips, stop, test, unique } from './fixtures';
 
 test('a Google Maps link is accepted and another link is refused with the text kept', async ({ page }) => {
   const trip = await createTrip(page, {
@@ -69,7 +69,7 @@ test('the export holds every trip, stop, transport and instruction', async ({ pa
   trip = await addInstruction(page, trip, 1, { text: bell });
   const note = unique('Seat');
   await addTransport(page, trip, 0, null, note);
-  await page.goto('/');
+  await openTrips(page);
 
   for (const format of ['text', 'JSON']) {
     const download = page.waitForEvent('download');
@@ -93,4 +93,19 @@ test('a half-filled date and time is not saved as nothing', async ({ page }) => 
   await page.getByRole('button', { name: 'Save instruction' }).click();
   await expect(page.getByText('Fill in both the date and the time')).toBeVisible();
   await expect(page).toHaveURL(/instructions\/new$/);
+});
+
+test('a half-filled departure is not saved as nothing', async ({ page }) => {
+  const trip = await createTrip(page, {
+    name: unique('Departure'),
+    startDate: '2031-04-10',
+    stops: [stop('Rome'), stop('Florence')],
+  });
+  const path = `/trips/${trip.id}/transport/${trip.stops[0]?.id}/${trip.stops[1]?.id}`;
+  await page.goto(path);
+  await page.getByLabel('Leaves on (optional)').focus();
+  await page.keyboard.type('10');
+  await page.getByRole('button', { name: 'Save transport' }).click();
+  await expect(page.getByText('Fill in both the date and the time')).toBeVisible();
+  await expect(page).toHaveURL(path);
 });

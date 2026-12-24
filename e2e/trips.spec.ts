@@ -1,5 +1,5 @@
 // Entering trips on a phone, finding them again, and keeping them private.
-import { PASSCODE, expect, routeNames, signIn, test, unique } from './fixtures';
+import { PASSCODE, expect, openTrips, routeNames, signIn, test, unique } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function enterTrip(page: Page, startDate: string, names: string[]) {
@@ -35,6 +35,7 @@ test('a one-stop and a four-stop trip stay after a reload and show on a second d
   await other.goto('/');
   await other.getByLabel('Passcode').fill(PASSCODE);
   await other.getByRole('button', { name: 'Sign in' }).click();
+  await other.getByRole('link', { name: 'Trips', exact: true }).click();
   await expect(other.getByRole('link', { name: new RegExp(only) })).toBeVisible();
   await expect(other.getByRole('link', { name: new RegExp(four[0] ?? '') })).toBeVisible();
   await secondDevice.close();
@@ -62,7 +63,7 @@ test('a failed save keeps what was typed and says what to do', async ({ page }) 
   await page.route('**/api/trips', (route) => route.abort());
   await page.getByLabel('Destination', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Create trip' }).click();
-  await expect(page.getByRole('alert')).toContainText('Check your connection');
+  await expect(page.getByRole('alert')).toContainText('This needs a connection');
   await expect(page.getByLabel('Destination', { exact: true })).toHaveValue(name);
 });
 
@@ -95,7 +96,7 @@ test('an ended session asks to sign in again and keeps what was typed', async ({
   const context = await browser.newContext();
   const other = await context.newPage();
   await signIn(other.request);
-  await other.goto('/');
+  await openTrips(other);
   await other.getByRole('button', { name: 'Sign out' }).click();
   await expect(other.getByLabel('Passcode')).toBeVisible();
   await context.close();

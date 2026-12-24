@@ -14,6 +14,7 @@ export default defineConfig({
     baseURL: BASE_URL,
     viewport: { width: 390, height: 844 },
     hasTouch: true,
+    serviceWorkers: 'allow',
     timezoneId: 'Europe/Amsterdam',
     trace: 'retain-on-failure',
   },
