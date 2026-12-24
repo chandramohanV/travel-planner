@@ -322,3 +322,47 @@
   font-size: 16px;
   font-weight: 600;
 }
+
+/* Today */
+.today__date {
+  font-weight: 600;
+}
+
+.today__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 60px;
+  line-height: 0.95;
+  overflow-wrap: anywhere;
+}
+
+.today__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.today__item .map-button {
+  margin-top: 0;
+}
+
+.today__note {
+  font-size: var(--size-second);
+}
+
+.next-row {
+  gap: 16px;
+  padding: 12px 0;
+}
+
+.next-row__time {
+  flex: none;
+  width: 52px;
+  font-weight: 700;
+}
+
+.must-row {
+  padding: 12px 0;
+}

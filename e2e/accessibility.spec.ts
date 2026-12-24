@@ -1,7 +1,7 @@
 // Every screen passes axe and fits a 320 px phone.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { addInstruction, addTransport, createTrip, expect, stop, test, unique } from './fixtures';
+import { addInstruction, addTransport, createTrip, expect, openTrips, stop, test, unique } from './fixtures';
 
 async function check(page: Page, heading: string | RegExp) {
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
@@ -45,7 +45,8 @@ test('screens of a trip with several stops', async ({ page }) => {
     ['/nowhere', 'Not found'],
   ];
   for (const [path, heading] of screens) {
-    await page.goto(path);
+    if (path === '/') await openTrips(page);
+    else await page.goto(path);
     await check(page, heading);
   }
   await page.goto(`${stopPath}/edit`);

@@ -6,6 +6,7 @@ import type { Trip } from '../../../shared/trip';
 import { tripTiming } from '../../../shared/tripView';
 import { BottomBar } from '../components/BottomBar';
 import { Icon } from '../components/Icon';
+import { NowCard, SavedNote } from '../components/OnTheRoad';
 import { BackLink, Page, PageTitle } from '../components/Page';
 import { RouteLine } from '../components/RouteLine';
 import { TransportProblem } from '../components/TransportProblem';
@@ -46,6 +47,8 @@ function RouteView({ trip }: { trip: Trip }) {
           {plural(nights, 'night')}
         </p>
       </div>
+      <NowCard trip={trip} />
+      <SavedNote />
       <RouteLine trip={trip}>
         <LooseBookings trip={trip} />
         <Link className="add-stop" to={`/trips/${trip.id}/add-stop`}>

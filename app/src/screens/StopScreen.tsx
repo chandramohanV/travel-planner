@@ -8,6 +8,7 @@ import { ActionBar } from '../components/BottomBar';
 import { DestinationBoard } from '../components/DestinationBoard';
 import { Icon } from '../components/Icon';
 import { InstructionList } from '../components/InstructionList';
+import { EmergencyLink, NowCard, SavedNote } from '../components/OnTheRoad';
 import { MapButton } from '../components/MapButton';
 import { BackLink, Page } from '../components/Page';
 
@@ -88,8 +89,11 @@ export function StopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
     >
       {!isOneStop && <StopTabs trip={trip} />}
       <DestinationBoard name={stop.name} detail={detail} size={isOneStop ? 'only' : 'page'} heading="h1" />
+      {isOneStop && <NowCard trip={trip} />}
+      <SavedNote />
+      <EmergencyLink number={stop.emergencyNumber} />
       <StayRow stop={stop} />
-      <InstructionList instructions={stop.instructions} basePath={basePath} />
+      <InstructionList instructions={stop.instructions} tripId={trip.id} basePath={basePath} />
     </Page>
   );
 }

@@ -14,6 +14,10 @@ export function BottomBar({ isTripsSection = true }: { isTripsSection?: boolean 
         <Icon name="plus" />
         <span>New trip</span>
       </NavLink>
+      <NavLink className="bar__item" to="/today">
+        <Icon name="clock" />
+        <span>Today</span>
+      </NavLink>
     </nav>
   );
 }
