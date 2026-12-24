@@ -4,6 +4,7 @@ import { lastDay } from '../../../shared/dates';
 import { formatRange, plural } from '../../../shared/format';
 import type { Trip } from '../../../shared/trip';
 import { tripTiming } from '../../../shared/tripView';
+import { BookingImportLink } from '../components/BookingImportLink';
 import { BottomBar } from '../components/BottomBar';
 import { Icon } from '../components/Icon';
 import { NowCard, SavedNote } from '../components/OnTheRoad';
@@ -61,6 +62,7 @@ function RouteView({ trip }: { trip: Trip }) {
           <span>Add a stop</span>
         </Link>
       </RouteLine>
+      <BookingImportLink trip={trip} />
     </Page>
   );
 }

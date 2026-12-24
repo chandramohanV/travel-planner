@@ -75,3 +75,7 @@ Finish one phase before starting the next. Tick a line only after checking it.
 **In:** one at a time, either AI suggestions or import from booking emails.
 
 **Done when:** agree on this before starting, together with a limit on the running cost.
+
+**Chosen:** import from booking emails, by pasting the text. The owner asked for all phases to be built without stopping, so it was built before this agreement. At most 20 imports a day keeps it inside Cloudflare's free allowance (`docs/architecture.md`), so the running cost is zero.
+
+- [ ] The owner agrees with this choice and the limit

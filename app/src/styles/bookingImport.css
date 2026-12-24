@@ -1,0 +1,39 @@
+/* "Add from a booking email": the suggestion cards of design/Final5.html. */
+.booking-email {
+  min-height: 220px;
+  resize: vertical;
+}
+
+.booking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.booking-list .booking-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border: 2px solid var(--action-blue);
+  overflow-wrap: anywhere;
+}
+
+.booking-card p,
+.booking-card__title {
+  margin: 0;
+}
+
+.booking-card__title {
+  font-size: var(--size-body);
+  font-weight: 700;
+}
+
+.booking-card__warning {
+  color: var(--alert-red);
+  font-weight: 600;
+}
+
+.booking-card__outcome {
+  font-weight: 600;
+}

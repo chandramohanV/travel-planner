@@ -2,7 +2,9 @@
 import type { ReactNode } from 'react';
 import { Route, Routes, useLocation, useParams } from 'react-router';
 import type { Stop, Trip } from '../../shared/trip';
+import { tripTiming } from '../../shared/tripView';
 import { AddStopScreen } from './screens/AddStopScreen';
+import { BookingImportScreen } from './screens/BookingImportScreen';
 import { EditStopScreen } from './screens/EditStopScreen';
 import { EditTripScreen } from './screens/EditTripScreen';
 import { InstructionScreen } from './screens/InstructionScreen';
@@ -63,6 +65,12 @@ function Transport() {
   );
 }
 
+/** A finished trip has nothing left to import. */
+function importBooking(trip: Trip) {
+  if (tripTiming(trip, new Date()) === 'finished') return <NotFound />;
+  return <BookingImportScreen trip={trip} />;
+}
+
 /** What the owner and every guest can open. */
 export const readingRoutes = (
   <>
@@ -110,6 +118,7 @@ export function TripRoutes() {
         path="/trips/:tripId/share"
         element={<WithTrip>{(trip) => <ShareScreen trip={trip} />}</WithTrip>}
       />
+      <Route path="/trips/:tripId/booking-import" element={<WithTrip>{importBooking}</WithTrip>} />
       {readingRoutes}
       {editingRoutes}
       <Route path="*" element={<NotFound />} />

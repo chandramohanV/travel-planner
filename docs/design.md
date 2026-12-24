@@ -73,6 +73,12 @@ Built differently from the drawings in phase 3:
 - Share uses labelled fields for the name and the role, shows a new link once with "Copy link" and "Share link", and asks before it stops sharing.
 - The guest page also shows the place to stay, transport, "Add a stop" and, during the trip, the way to Today. With several stops the main button names the stop it adds to.
 
+Built differently from the drawings in phase 5 ("Found in your booking email" in `Final5.html`):
+
+- The card is not on the trip page: "Add from a booking email" (below the route, or below the instructions of a one-stop trip) opens its own screen to paste the text.
+- "Found in your booking email" is one heading above the cards, as an email can give up to 5 of them.
+- A card also shows the detail, and where needed "Which stop?", a date and time field, a warning about the date or about transport already there.
+
 Not drawn yet: sign-in, export, editing a stop or transport, deleting, empty lists, errors, and the laptop layout. Phase 1 needs them. Follow the same components.
 
 ## Inspiration
