@@ -80,7 +80,7 @@ describe('reading one trip', () => {
       },
     });
     expect((await findTrip(db, id))?.id).toBe(id);
-    expect(queries).toHaveLength(4);
+    expect(queries).toHaveLength(5);
     for (const sql of queries) {
       const plan = await testEnv.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind(id).all<{ detail: string }>();
       expect(plan.results.filter(({ detail }) => detail.startsWith('SCAN'))).toEqual([]);

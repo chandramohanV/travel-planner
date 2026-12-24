@@ -20,12 +20,22 @@ const searchResultSchema = z.object({
         admin1: z.string().optional(),
         country: z.string().optional(),
         timezone: z.string().optional(),
+        latitude: z.number().optional(),
+        longitude: z.number().optional(),
       }),
     )
     .optional(),
 });
 
-export type Place = { name: string; region: string; country: string; timeZone: string };
+export type Place = {
+  name: string;
+  region: string;
+  country: string;
+  timeZone: string;
+  /** Both numbers or both null. */
+  latitude: number | null;
+  longitude: number | null;
+};
 
 function lookupFailed(): ApiError {
   return new ApiError(
@@ -56,7 +66,12 @@ export async function searchPlaces(query: string, fetcher: Dependencies['fetch']
   const parsed = searchResultSchema.safeParse(await requestSearch(query, fetcher));
   if (!parsed.success) throw lookupFailed();
   // A place without a time zone is useless here: every stop needs one.
-  return (parsed.data.results ?? []).flatMap(({ name, admin1, country, timezone }) =>
-    timezone ? [{ name, region: admin1 ?? '', country: country ?? '', timeZone: timezone }] : [],
+  return (parsed.data.results ?? []).flatMap(
+    ({ name, admin1 = '', country = '', timezone, latitude, longitude }) => {
+      if (!timezone) return [];
+      const isLocated = latitude !== undefined && longitude !== undefined;
+      const location = isLocated ? { latitude, longitude } : { latitude: null, longitude: null };
+      return [{ name, region: admin1, country, timeZone: timezone, ...location }];
+    },
   );
 }

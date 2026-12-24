@@ -35,6 +35,9 @@ export const GUEST_ROUTES: Readonly<Record<string, ShareRole>> = {
   'PUT /api/trips/:tripId/instructions/:instructionId/done': 'edit',
   'DELETE /api/trips/:tripId/instructions/:instructionId': 'edit',
   'GET /api/places': 'edit',
+  'GET /api/trips/:tripId/attachments/:attachmentId': 'view',
+  'POST /api/trips/:tripId/instructions/:instructionId/attachments': 'edit',
+  'DELETE /api/trips/:tripId/attachments/:attachmentId': 'edit',
 };
 
 /** Reads the link afresh on every request, so that stopping it works at once. */

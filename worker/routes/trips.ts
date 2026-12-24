@@ -1,12 +1,15 @@
 // Trips: list, create, read, change and delete.
 import { Hono } from 'hono';
-import { newTripSchema, tripChangesSchema } from '../../shared/trip';
+import { copyTripSchema, newTripSchema, tripChangesSchema } from '../../shared/trip';
 import { accessTrip } from '../access';
+import { deleteFiles, fileKeys } from '../db/attachments';
+import { copyTrip, createTrip } from '../db/createTrip';
 import { TRIP_COLUMNS } from '../db/rows';
 import { updateRow } from '../db/statements';
-import { createTrip, deleteTrip, findTrip, listTrips } from '../db/trips';
+import { deleteTrip, findTrip, listTrips } from '../db/trips';
 import type { AppEnv, Dependencies } from '../env';
 import { parseBody } from '../validate';
+import { withTripChanges } from './preview';
 import { saveAndRespond } from './respond';
 
 export function tripRoutes({ now }: Dependencies) {
@@ -21,11 +24,20 @@ export function tripRoutes({ now }: Dependencies) {
     .patch('/:tripId', async (c) => {
       const trip = await accessTrip(c);
       const changes = await parseBody(c, tripChangesSchema);
-      return saveAndRespond(c, [updateRow(c.env.DB, 'trips', trip.id, TRIP_COLUMNS, changes)]);
+      const update = updateRow(c.env.DB, 'trips', trip.id, TRIP_COLUMNS, changes);
+      return saveAndRespond(c, [update], (before) => withTripChanges(before, changes));
+    })
+    .post('/:tripId/copy', async (c) => {
+      const trip = await accessTrip(c);
+      const copy = await parseBody(c, copyTripSchema);
+      const tripId = await copyTrip(c.env.DB, trip, copy, now());
+      return c.json(await findTrip(c.env.DB, tripId), 201);
     })
     .delete('/:tripId', async (c) => {
       const trip = await accessTrip(c);
+      const keys = await fileKeys(c.env.DB, { tripId: trip.id });
       await deleteTrip(c.env.DB, trip.id);
+      await deleteFiles(c.env, keys);
       return c.body(null, 204);
     });
 }
