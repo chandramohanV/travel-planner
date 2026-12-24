@@ -9,6 +9,7 @@ import { DestinationBoard } from '../components/DestinationBoard';
 import { Icon } from '../components/Icon';
 import { InstructionList } from '../components/InstructionList';
 import { EmergencyLink, NowCard, SavedNote } from '../components/OnTheRoad';
+import { TypedText } from '../components/TypedText';
 import { MapButton } from '../components/MapButton';
 import { BackLink, Page } from '../components/Page';
 
@@ -59,7 +60,11 @@ function StayRow({ stop }: { stop: Stop }) {
       <Icon name="bed" />
       <div className="stay__text">
         <p className="row__title">{name}</p>
-        {stayNote && <p className="row__note">{stayNote}</p>}
+        {stayNote && (
+          <p className="row__note">
+            <TypedText text={stayNote} />
+          </p>
+        )}
       </div>
       <MapButton url={stayMapUrl} place={name} />
     </div>

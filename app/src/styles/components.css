@@ -382,7 +382,17 @@ textarea {
 textarea {
   padding: 14px 16px;
   line-height: 1.35;
-  resize: none;
+  resize: vertical;
+  /* Grows with the text where the browser can. */
+  field-sizing: content;
+}
+
+.typed-text {
+  white-space: pre-line;
+}
+
+.typed-text--lines {
+  display: block;
 }
 
 .textarea--main {

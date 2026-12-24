@@ -6,13 +6,14 @@ import type { Instruction } from '../../../shared/trip';
 import { groupByMoment } from '../../../shared/tripView';
 import { MOMENT_LABELS } from './labels';
 import { MapButton } from './MapButton';
+import { TypedText } from './TypedText';
 
 type RowProps = { instruction: Instruction; tripId: string; editPath: string };
 
 function InstructionRow({ instruction, tripId, editPath }: RowProps) {
   const { setDone } = useTrips();
   const { id, text, detail, at, mustKnow, mapUrl, done } = instruction;
-  const notes = [at && formatDateTime(at), detail].filter(Boolean).join('. ');
+  const hasNotes = mustKnow || at || detail;
   return (
     <li className={done ? 'row row--done' : 'row'}>
       <label className="row__tick">
@@ -24,11 +25,14 @@ function InstructionRow({ instruction, tripId, editPath }: RowProps) {
         />
       </label>
       <Link className="row__text" to={editPath}>
-        <span className="row__title">{text}</span>
-        {(mustKnow || notes) && (
+        <span className="row__title">
+          <TypedText text={text} />
+        </span>
+        {hasNotes && (
           <span className="row__note">
             {mustKnow && <strong className="must-know">Must know. </strong>}
-            {notes}
+            {at && `${formatDateTime(at)}${detail ? '. ' : ''}`}
+            {detail && <TypedText text={detail} />}
           </span>
         )}
       </Link>

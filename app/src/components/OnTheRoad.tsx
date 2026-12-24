@@ -7,6 +7,7 @@ import type { Trip } from '../../../shared/trip';
 import { useNow } from '../state/useDevice';
 import { useTrips } from '../state/trips';
 import { Icon } from './Icon';
+import { TypedText } from './TypedText';
 import { thenLine, todayTitle } from './todayWords';
 
 /** Keeps its space while the trip is still being saved, so that nothing moves under a finger when it appears. */
@@ -48,7 +49,9 @@ export function NowCard({ trip }: { trip: Trip }) {
   return (
     <Link className="now-card" to="/today">
       <span className="now-card__label">Now, {formatShortWeekday(view.date)}</span>
-      <span className="now-card__title">{todayTitle(first)}</span>
+      <span className="now-card__title">
+        <TypedText text={todayTitle(first)} />
+      </span>
       {then && <span>{thenLine(then)}</span>}
     </Link>
   );
