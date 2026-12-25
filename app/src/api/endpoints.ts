@@ -18,15 +18,6 @@ import { request } from './client';
 
 const listPath = (listId: string) => `/api/lists/${encodeURIComponent(listId)}`;
 
-export type Place = {
-  name: string;
-  region: string;
-  country: string;
-  timeZone: string;
-  latitude: number | null;
-  longitude: number | null;
-};
-
 const tripPath = (tripId: string) => `/api/trips/${encodeURIComponent(tripId)}`;
 const stopPath = (tripId: string, stopId: string) =>
   `${tripPath(tripId)}/stops/${encodeURIComponent(stopId)}`;
@@ -95,6 +86,4 @@ export const api = {
     request<undefined>('POST', '/api/reminders/subscriptions', subscription),
   unsubscribe: (endpoint: string) =>
     request<undefined>('DELETE', '/api/reminders/subscriptions', { endpoint }),
-  places: (query: string) =>
-    request<{ places: Place[] }>('GET', `/api/places?q=${encodeURIComponent(query)}`),
 };

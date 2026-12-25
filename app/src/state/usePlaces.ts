@@ -1,8 +1,7 @@
 // Looks up places for a typed destination. The lookup is optional: when it fails there are no matches.
 import { useEffect, useState } from 'react';
-import { api, type Place } from '../api/endpoints';
+import { isSearchable, searchPlaces, type Place } from '../places/searchPlaces';
 
-const MIN_QUERY_LENGTH = 2;
 /** Long enough to be kind to the free services that answer. */
 const TYPING_PAUSE_MS = 500;
 
@@ -12,11 +11,11 @@ export function usePlaces(query: string): Place[] | null {
   const wanted = query.trim();
 
   useEffect(() => {
-    if (wanted.length < MIN_QUERY_LENGTH) return;
+    if (!isSearchable(wanted)) return;
     let isStale = false;
     const timer = setTimeout(async () => {
-      const result = await api.places(wanted);
-      if (!isStale && result.ok) setFound({ query: wanted, places: result.data.places });
+      const places = await searchPlaces(wanted);
+      if (!isStale && places) setFound({ query: wanted, places });
     }, TYPING_PAUSE_MS);
     return () => {
       isStale = true;

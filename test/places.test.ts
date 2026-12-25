@@ -1,7 +1,8 @@
 // The place lookup with fake services: what is asked, how the answers are merged and ordered.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Dependencies } from '../worker/env';
-import { searchPlaces } from '../worker/places';
+import headers from '../app/public/_headers?raw';
+import { isSearchable, searchPlaces } from '../app/src/places/searchPlaces';
+import type { PlaceFetch } from '../app/src/places/sources';
 import {
   fakeServices,
   kempervennen,
@@ -18,7 +19,9 @@ beforeEach(() => {
 
 const search = async (query: string, services: FakeServices) => {
   const { fetch, requested } = fakeServices(services);
-  return { places: await searchPlaces(query, fetch), requested };
+  const places = await searchPlaces(query, fetch);
+  if (!places) throw new Error('The lookup failed');
+  return { places, requested };
 };
 const namesOf = (places: { name: string }[]) => places.map((place) => place.name);
 const offline = () => new Error('offline');
@@ -144,12 +147,80 @@ describe('searchPlaces', () => {
     ['every service fails', { photon: offline, towns: offline() }],
     ['the zones fail and nothing else is left', { photon: () => [kempervennen], zones: offline() }],
   ])('fails when %s', async (_case, services) => {
-    await expect(search('kempervennen', services)).rejects.toMatchObject({ code: 'lookup_failed' });
+    expect(await searchPlaces('kempervennen', fakeServices(services).fetch)).toBeNull();
   });
 
-  it('gives each request a time limit and no headers', async () => {
+  it('reads towns, skipping those without a time zone and keeping those without a location', async () => {
+    const towns = [
+      {
+        name: 'Rome',
+        admin1: 'Lazio',
+        country: 'Italy',
+        timezone: 'Europe/Rome',
+        latitude: 41.89,
+        longitude: 12.48,
+      },
+      { name: 'Unplaced', timezone: 'Europe/Rome' },
+      { name: 'Nowhere' },
+    ];
+    const { places, requested } = await search('Rome & co', { towns });
+    expect(places).toEqual([
+      {
+        name: 'Rome',
+        region: 'Lazio',
+        country: 'Italy',
+        timeZone: 'Europe/Rome',
+        latitude: 41.89,
+        longitude: 12.48,
+      },
+      {
+        name: 'Unplaced',
+        region: '',
+        country: '',
+        timeZone: 'Europe/Rome',
+        latitude: null,
+        longitude: null,
+      },
+    ]);
+    expect(requested.map(String)).toContain(
+      'https://geocoding-api.open-meteo.com/v1/search?name=Rome+%26+co&count=5&language=en&format=json',
+    );
+  });
+
+  it('finds nothing, without failing, when nothing matches', async () => {
+    expect(await searchPlaces('rome', () => Promise.resolve(Response.json({})))).toEqual([]);
+  });
+
+  it.each<[string, PlaceFetch]>([
+    ['cannot be reached', () => Promise.reject(new Error('offline'))],
+    ['fails', () => Promise.resolve(new Response('', { status: 500 }))],
+    ['answers something else', () => Promise.resolve(Response.json({ results: 'no' }))],
+  ])('gives null when every service %s', async (_case, fetch) => {
+    expect(await searchPlaces('rome', fetch)).toBeNull();
+  });
+
+  it('never logs what was typed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await searchPlaces('secretville', () => Promise.resolve(new Response('', { status: 500 })));
+    expect(warn).toHaveBeenCalled();
+    expect(warn.mock.calls.flat().map(String).join()).not.toContain('secretville');
+  });
+
+  it('calls the browser fetch without detaching it from the window', async () => {
+    const receivers: unknown[] = [];
+    vi.stubGlobal('fetch', function (this: unknown) {
+      receivers.push(this);
+      return Promise.resolve(Response.json({ features: [] }));
+    });
+    await searchPlaces('rome');
+    vi.unstubAllGlobals();
+    expect(receivers.every((receiver) => receiver === undefined || receiver === globalThis)).toBe(true);
+    expect(receivers).not.toHaveLength(0);
+  });
+
+  it('gives each request a time limit and nothing that says who asks', async () => {
     const inits: RequestInit[] = [];
-    const fetch: Dependencies['fetch'] = (_url, init) => {
+    const fetch: PlaceFetch = (_url, init) => {
       inits.push(init);
       return Promise.resolve(Response.json({ features: [] }));
     };
@@ -158,6 +229,31 @@ describe('searchPlaces', () => {
     for (const init of inits) {
       expect(init.signal).toBeInstanceOf(AbortSignal);
       expect(init.headers).toBeUndefined();
+      expect(init).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer' });
     }
+  });
+});
+
+describe('isSearchable', () => {
+  it.each([
+    ['a', false],
+    ['ab', true],
+    ['a'.repeat(100), true],
+    ['a'.repeat(101), false],
+  ])('for "%s" is %s', (query, expected) => {
+    expect(isSearchable(query)).toBe(expected);
+  });
+});
+
+describe('Content-Security-Policy', () => {
+  it('lets the app connect to every service the lookup asks', async () => {
+    const allowed = /connect-src ([^;]*)/.exec(headers)?.[1]?.split(' ') ?? [];
+    const { requested } = await search('center parcs kempervennen', {
+      photon: () => [kempervennen],
+      zones: ['Europe/Amsterdam'],
+    });
+    const asked = new Set(requested.map((url) => url.origin));
+    expect(asked.size).toBe(3);
+    for (const origin of asked) expect(allowed).toContain(origin);
   });
 });

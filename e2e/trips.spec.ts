@@ -1,5 +1,5 @@
 // Entering trips on a phone, finding them again, and keeping them private.
-import { PASSCODE, expect, openTrips, routeNames, signIn, test, unique } from './fixtures';
+import { PASSCODE, expect, openTrips, routeNames, signIn, test, unique, stubPlaceServices } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function enterTrip(page: Page, startDate: string, names: string[]) {
@@ -43,11 +43,7 @@ test('a one-stop and a four-stop trip stay after a reload and show on a second d
 
 test('a picked place sets the time zone of the stop', async ({ page }) => {
   const name = unique('Kyoto');
-  await page.route('**/api/places?*', (route) =>
-    route.fulfill({
-      json: { places: [{ name, region: 'Kansai', country: 'Japan', timeZone: 'Asia/Tokyo' }] },
-    }),
-  );
+  await stubPlaceServices(page, [{ name, region: 'Kansai', country: 'Japan', timeZone: 'Asia/Tokyo' }]);
   await page.goto('/new');
   await page.getByLabel('Destination', { exact: true }).fill('Kyo');
   await page.getByRole('button', { name: /Kansai, Japan/ }).click();

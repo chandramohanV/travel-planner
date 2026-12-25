@@ -1,14 +1,32 @@
 // Shared setup: a signed-in page and trips created through the API, so tests stay independent.
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test as base,
+  type APIRequestContext,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
 import type { NewStop, NewTrip, Trip } from '../shared/trip';
 
 export const PASSCODE = 'local-development-passcode';
 
-export const test = base.extend({
+export const test = base.extend<object, object>({
+  // Every context, also those a test opens itself, so that no test ever asks a real place service.
+  browser: [
+    async ({ browser }, use) => {
+      const newContext = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const context = await newContext(options);
+        await stubPlaceServices(context);
+        return context;
+      };
+      await use(browser);
+    },
+    { scope: 'worker' },
+  ],
   page: async ({ page }, use) => {
     await signIn(page.request);
-    await page.route('**/api/places?*', (route) => route.fulfill({ json: { places: [] } }));
     await page.route('https://tile.openstreetmap.org/**', (route) =>
       route.fulfill({ contentType: 'image/png', body: PIXEL }),
     );
@@ -17,6 +35,40 @@ export const test = base.extend({
 });
 
 export { expect };
+
+type StubPlace = {
+  name: string;
+  region: string;
+  country: string;
+  timeZone: string;
+  latitude?: number;
+  longitude?: number;
+};
+
+/** Stands in for the three place services. With `query`, only that text finds the places. */
+export async function stubPlaceServices(
+  target: Page | BrowserContext,
+  places: StubPlace[] = [],
+  query?: string,
+) {
+  const headers = { 'Access-Control-Allow-Origin': '*' };
+  await target.route('https://photon.komoot.io/**', (route) =>
+    route.fulfill({ headers, json: { features: [] } }),
+  );
+  await target.route('https://api.open-meteo.com/**', (route) =>
+    route.fulfill({ headers, json: { timezone: 'Europe/Rome' } }),
+  );
+  await target.route('https://geocoding-api.open-meteo.com/**', (route) => {
+    const typed = new URL(route.request().url()).searchParams.get('name');
+    const matches = query === undefined || typed === query ? places : [];
+    const results = matches.map(({ region, timeZone, ...place }) => ({
+      ...place,
+      admin1: region,
+      timezone: timeZone,
+    }));
+    return route.fulfill({ headers, json: { results } });
+  });
+}
 
 /** A one-pixel PNG: a map tile and a photo to attach. */
 export const PIXEL = Buffer.from(

@@ -91,7 +91,7 @@ const MAX_USES = 120;
 const USE_WINDOW_MS = 10 * 60 * 1000;
 
 /**
- * Counts one change or lookup made through a link, in one statement. False, and nothing written, once the
+ * Counts one change made through a link, in one statement. False, and nothing written, once the
  * link has used up its window.
  */
 export async function countLinkUse(db: D1Database, linkId: string, now: Date): Promise<boolean> {

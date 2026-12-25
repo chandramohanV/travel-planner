@@ -32,12 +32,12 @@ The owner asked for all phases to be built without stopping, with questions at t
 | The owner signs in with one long passcode, kept as a Cloudflare secret | A code by email needs a mail domain, which is not set up. Changing the passcode signs out every device. |
 | The app is called "Travel planner" | Until there is a name |
 | Each phase is one pull request, merged and put live before the next one starts | Asked for by the owner |
-| Places are looked up at Photon (OpenStreetMap) and Open-Meteo, which also gives the time zone | Open-Meteo knows towns only, not holiday parks or hotels. Both are free and without a key. The server sends only the typed text and the coordinates found. The app credits OpenStreetMap under the matches. |
+| Places are looked up at Photon (OpenStreetMap) and Open-Meteo, which also gives the time zone | Open-Meteo knows towns only, not holiday parks or hotels. Both are free and without a key. The owner's or guest's own browser asks them, not the server, because Photon refuses requests from Cloudflare. So these services see the visitor's IP address and the typed text, as the map tile server already sees the address. Only the typed text and the coordinates found are sent: no cookie, guest token or referrer. The app credits OpenStreetMap under the matches. |
 | A guest who can edit cannot change the trip's name or start date, or delete stops or transport. They delete only instructions added through their own link. | The spec says guests add and change; removing the owner's things was not asked for |
 | A guest's address becomes `/g/<key>`, made from a hash of the token | The token leaves the address bar and a reload still works |
 | Offline, a guest stops seeing the saved copy once the closing time has passed on the device. It is deleted only when the server says the link is closed. | A wrong clock must not destroy the copy |
 | A link is shown once, right after it is made | Only its hash is stored |
-| A link allows 120 changes and place lookups in 10 minutes, and a stop holds 200 instructions | A forwarded link cannot fill the database |
+| A link allows 120 changes in 10 minutes, and a stop holds 200 instructions | A forwarded link cannot fill the database |
 
 The microphone uses the browser's own speech recognition. The browser's maker (Google for Chrome) may process the audio on its servers; this app never receives or stores audio.
 | The map uses OpenStreetMap, not a Google map | No key, no billing account and no cost. "Open in Google Maps" is one tap away. |

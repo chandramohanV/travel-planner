@@ -1,7 +1,17 @@
 // Faster planning: saved lists, copying a trip, search and the map.
 import type { Page } from '@playwright/test';
 import type { NewStop, Trip } from '../shared/trip';
-import { addInstruction, checkScreen, createTrip, expect, PIXEL, stop, test, unique } from './fixtures';
+import {
+  addInstruction,
+  checkScreen,
+  createTrip,
+  expect,
+  PIXEL,
+  stop,
+  test,
+  unique,
+  stubPlaceServices,
+} from './fixtures';
 
 const rome = { ...stop('Rome'), latitude: 41.9, longitude: 12.5 };
 const venice = { ...stop('Venice'), latitude: 45.44, longitude: 12.33 };
@@ -76,22 +86,8 @@ test('search finds an instruction by a word in it, also without a connection', a
 
 test('the map shows every located stop, and the others can be given a location', async ({ page }) => {
   const trip = await plannedTrip(page, [rome, stop('Florence'), venice]);
-  await page.route('**/api/places?*', (route) =>
-    route.fulfill({
-      json: {
-        places: [
-          {
-            name: 'Florence',
-            region: 'Tuscany',
-            country: 'Italy',
-            timeZone: 'Europe/Rome',
-            latitude: 43.77,
-            longitude: 11.25,
-          },
-        ],
-      },
-    }),
-  );
+  const florence = { name: 'Florence', region: 'Tuscany', country: 'Italy', timeZone: 'Europe/Rome' };
+  await stubPlaceServices(page, [{ ...florence, latitude: 43.77, longitude: 11.25 }]);
   const tile = page.waitForRequest('https://tile.openstreetmap.org/**');
   await page.goto(`/trips/${trip.id}`);
   const map = page.getByRole('region', { name: 'Map of the places on this trip' });
@@ -112,9 +108,7 @@ test('the map shows every located stop, and the others can be given a location',
 test('renaming a stop takes it off the map unless a place is picked', async ({ page }) => {
   const trip = await plannedTrip(page, [rome, venice]);
   const porto = { name: 'Porto', region: '', country: 'Portugal', timeZone: 'Europe/Lisbon' };
-  await page.route('**/api/places?q=Porto', (route) =>
-    route.fulfill({ json: { places: [{ ...porto, latitude: 41.15, longitude: -8.61 }] } }),
-  );
+  await stubPlaceServices(page, [{ ...porto, latitude: 41.15, longitude: -8.61 }], 'Porto');
   const located = async () => {
     const saved = (await (await page.request.get(`/api/trips/${trip.id}`)).json()) as Trip;
     return saved.stops.map((item) => item.latitude);
@@ -163,9 +157,7 @@ test('without a connection the map gives way to the list of places', async ({ pa
 
 test('a destination picked from the lookup is on the map at once', async ({ page }) => {
   const place = { name: 'Porto', region: '', country: 'Portugal', timeZone: 'Europe/Lisbon' };
-  await page.route('**/api/places?*', (route) =>
-    route.fulfill({ json: { places: [{ ...place, latitude: 41.15, longitude: -8.61 }] } }),
-  );
+  await stubPlaceServices(page, [{ ...place, latitude: 41.15, longitude: -8.61 }]);
   await page.goto('/new');
   await page.getByRole('textbox', { name: 'Destination' }).fill('Porto');
   await page.getByRole('button', { name: 'Porto Portugal' }).click();
@@ -245,9 +237,7 @@ test('the map button of a single stop opens what is known about it', async ({ pa
 
 test('the lookup credits its sources and says when nothing matches', async ({ page }) => {
   const place = { name: 'Porto', region: '', country: 'Portugal', timeZone: 'Europe/Lisbon' };
-  await page.route('**/api/places?q=Porto', (route) =>
-    route.fulfill({ json: { places: [{ ...place, latitude: 41.15, longitude: -8.61 }] } }),
-  );
+  await stubPlaceServices(page, [{ ...place, latitude: 41.15, longitude: -8.61 }], 'Porto');
   await page.goto('/new');
   const destination = page.getByRole('textbox', { name: 'Destination' });
   await destination.fill('Porto');

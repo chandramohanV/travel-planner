@@ -42,7 +42,6 @@ Codes: `import_failed` 502, `not_signed_in` 401, `wrong_passcode` 401, `too_many
 | `POST /api/trips/:tripId/share-links` | `{ guestName, role }` | 201 `{ link, token }`, owner only. The token is never shown again. |
 | `DELETE /api/trips/:tripId/share-links/:linkId` | | 204, stops sharing with that person |
 | `GET /api/guest` | | `GuestView`: `{ guestName, role, closesAt, trip }`, guests only |
-| `GET /api/places?q=` | | `{ places: { name, region, country, timeZone, latitude, longitude }[] }`, at most 6, the best match first. Looked up at Photon (OpenStreetMap: parks, hotels, sights) and Open-Meteo (towns) side by side; one may fail. Photon is also asked for the longest word alone. Places are ordered by the typed words they hold, duplicates removed, and Photon's time zones asked from Open-Meteo in one call. Latitude and longitude are both numbers or both null. |
 | `POST /api/trips/:tripId/booking-suggestions` | `{ emailText }`, at most 15,000 characters | `{ suggestions }` (`shared/bookingImport.ts`), owner only. Saves nothing. |
 | `GET /api/export?format=text` or `json` | | A download with every trip, stop, transport and instruction, and every saved list (`{ trips, lists }`). Files are listed by name only. |
 | `POST /api/trips/:tripId/copy` | `{ startDate, name? }` | 201 `Trip`, owner only |
@@ -68,6 +67,14 @@ Codes: `import_failed` 502, `not_signed_in` 401, `wrong_passcode` 401, `too_many
 - **Moving a stop** never touches transport. Transport between stops that are no longer neighbours, or that leaves on another day than the stop ends, stays and is shown as "no longer fits".
 - **Text** is only ever rendered as text. A strict Content-Security-Policy backs that up.
 
+## Place lookup
+
+The app looks places up itself, from the owner's or guest's browser (`app/src/places/`), not through the server: Photon refuses requests from Cloudflare. The three hosts are allowed in `connect-src` of `app/public/_headers`, and no request carries a cookie, guest token or referrer.
+
+- **Asked:** 2 to 100 characters, after a pause in typing. Photon (OpenStreetMap: parks, hotels, sights) and Open-Meteo (towns) side by side; one may fail. Photon is also asked for the longest word alone.
+- **Answer:** at most 6 places `{ name, region, country, timeZone, latitude, longitude }`, the best match first: ordered by the typed words they hold, duplicates removed, and Photon's time zones asked from Open-Meteo in one call. Latitude and longitude are both numbers or both null.
+- **Failure:** no matches are shown, and it is not reported as nothing found. The typed name can always be used as it is.
+
 ## Today
 
 `shared/today.ts` works out the screen from the trips and the current instant, so it also works without a connection.
@@ -89,11 +96,11 @@ A local time that occurs twice (clocks go back) means the first one; one that do
 The app opens a link as `/g#<token>`, so the token is never part of a URL sent to the server, and sends it as `Authorization: Guest <token>`. Only its hash is stored.
 
 - **Who:** a request with that header is a guest's, even with the owner's cookie. The link and its role are read on every request.
-- **What:** guests reach only the routes listed in `worker/auth/guest.ts` (`GUEST_ROUTES`); a new route is closed to them until listed. "Can view" reads the trip. "Can edit" also adds and changes stops and instructions, ticks, reorders stops, adds and changes transport, looks up places and adds files (see Attachments). Lists, copying and reminders are the owner's. It deletes only instructions added through that same link (`isMine` in answers to a guest). It never changes the trip's name or start date, or deletes the trip, a stop or transport. Another trip is `not_found`, like one that does not exist.
+- **What:** guests reach only the routes listed in `worker/auth/guest.ts` (`GUEST_ROUTES`); a new route is closed to them until listed. "Can view" reads the trip. "Can edit" also adds and changes stops and instructions, ticks, reorders stops, adds and changes transport and adds files (see Attachments). Lists, copying and reminders are the owner's. It deletes only instructions added through that same link (`isMine` in answers to a guest). It never changes the trip's name or start date, or deletes the trip, a stop or transport. Another trip is `not_found`, like one that does not exist.
 - **Closing:** at midnight after the last day, on the last stop's clocks. It is judged on every guest request and on the trip as it is before every change, then stored, so changing dates never reopens a link.
 - **Closed:** `link_closed` with no trip data: "This trip has ended." after closing, "This link no longer works." when stopped, unknown or the trip is deleted.
 - **Guessing:** unknown tokens count towards a limit of ten in 15 minutes per address. A known token is never blocked by it.
-- **Limits:** a link makes at most 120 changes and place lookups in 10 minutes; reading the trip is free. A stop holds at most 200 instructions.
+- **Limits:** a link makes at most 120 changes in 10 minutes; reading the trip is free. A stop holds at most 200 instructions.
 - **Added by:** the server records the guest's name on the stops and instructions they add.
 
 ### In the app

@@ -11,7 +11,6 @@ import { exportRoutes } from './routes/export';
 import { guestRoutes } from './routes/guest';
 import { instructionRoutes } from './routes/instructions';
 import { listRoutes, stopListRoutes } from './routes/lists';
-import { placeRoutes } from './routes/places';
 import { reminderRoutes } from './routes/reminders';
 import { sessionRoutes } from './routes/session';
 import { shareLinkRoutes } from './routes/shareLinks';
@@ -54,7 +53,6 @@ export function createApp(dependencies: Dependencies) {
   app.route('/lists', listRoutes(dependencies));
   app.route('/reminders', reminderRoutes());
   app.route('/guest', guestRoutes());
-  app.route('/places', placeRoutes(dependencies));
   app.route('/export', exportRoutes());
   app.notFound(() => errorResponse(new ApiError('not_found', 'This does not exist.')));
   app.onError((error) => {
