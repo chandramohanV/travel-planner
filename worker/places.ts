@@ -1,41 +1,17 @@
-// Looks up place names and their time zones at Open-Meteo. Only the search text is sent.
+// Looks up places for a typed destination, with their time zones. Only the search text and coordinates are sent.
 import { z } from 'zod';
 import type { Dependencies } from './env';
 import { ApiError } from './errors';
+import { longestWordOf, rankPlaces, withoutDuplicates } from './placeRanking';
+import { findTimeZones, searchOpenMeteo, searchPhoton, type Candidate } from './placeSources';
 
-const SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search';
-const TIMEOUT_MS = 5000;
-const MAX_PLACES = '5';
+const MAX_PLACES = 6;
 
 export const placeQuerySchema = z.object({
   q: z.string().trim().min(2, 'Type at least two letters.').max(100, 'Use a shorter place name.'),
 });
 
-const searchResultSchema = z.object({
-  // Open-Meteo leaves `results` out when nothing matches.
-  results: z
-    .array(
-      z.object({
-        name: z.string(),
-        admin1: z.string().optional(),
-        country: z.string().optional(),
-        timezone: z.string().optional(),
-        latitude: z.number().optional(),
-        longitude: z.number().optional(),
-      }),
-    )
-    .optional(),
-});
-
-export type Place = {
-  name: string;
-  region: string;
-  country: string;
-  timeZone: string;
-  /** Both numbers or both null. */
-  latitude: number | null;
-  longitude: number | null;
-};
+export type Place = Candidate & { timeZone: string };
 
 function lookupFailed(): ApiError {
   return new ApiError(
@@ -44,34 +20,44 @@ function lookupFailed(): ApiError {
   );
 }
 
-async function requestSearch(query: string, fetcher: Dependencies['fetch']): Promise<unknown> {
-  const url = new URL(SEARCH_URL);
-  url.search = new URLSearchParams({
-    name: query,
-    count: MAX_PLACES,
-    language: 'en',
-    format: 'json',
-  }).toString();
-  try {
-    const response = await fetcher(url.toString(), { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`Open-Meteo answered ${response.status}`);
-    return await response.json();
-  } catch (error) {
-    console.warn('Place lookup failed', error);
-    throw lookupFailed();
+function logFailure(error: unknown): void {
+  console.warn('Place lookup failed', error);
+}
+
+/** Asks all services side by side. The lookup fails only when every one of them does. */
+async function findCandidates(query: string, fetcher: Dependencies['fetch']): Promise<Candidate[]> {
+  const word = longestWordOf(query);
+  // In this order, so that equally good matches keep Photon's first.
+  const answers = await Promise.allSettled([
+    searchPhoton(query, fetcher),
+    ...(word ? [searchPhoton(word, fetcher)] : []),
+    searchOpenMeteo(query, fetcher),
+  ]);
+  for (const answer of answers) if (answer.status === 'rejected') logFailure(answer.reason);
+  if (answers.every((answer) => answer.status === 'rejected')) throw lookupFailed();
+  return answers.flatMap((answer) => (answer.status === 'fulfilled' ? answer.value : []));
+}
+
+/** Fills in the missing time zones in one request. A place left without one is dropped. */
+async function withTimeZones(places: Candidate[], fetcher: Dependencies['fetch']): Promise<Place[]> {
+  const unzoned = places.filter((place) => place.timeZone === null);
+  let zones: string[] = [];
+  if (unzoned.length > 0) {
+    try {
+      zones = await findTimeZones(unzoned, fetcher);
+    } catch (error) {
+      logFailure(error);
+      // "Nothing found" would be untrue when there are places that only lack a zone.
+      if (unzoned.length === places.length) throw lookupFailed();
+    }
   }
+  return places.flatMap((place) => {
+    const timeZone = place.timeZone ?? zones[unzoned.indexOf(place)];
+    return timeZone ? [{ ...place, timeZone }] : [];
+  });
 }
 
 export async function searchPlaces(query: string, fetcher: Dependencies['fetch']): Promise<Place[]> {
-  const parsed = searchResultSchema.safeParse(await requestSearch(query, fetcher));
-  if (!parsed.success) throw lookupFailed();
-  // A place without a time zone is useless here: every stop needs one.
-  return (parsed.data.results ?? []).flatMap(
-    ({ name, admin1 = '', country = '', timezone, latitude, longitude }) => {
-      if (!timezone) return [];
-      const isLocated = latitude !== undefined && longitude !== undefined;
-      const location = isLocated ? { latitude, longitude } : { latitude: null, longitude: null };
-      return [{ name, region: admin1, country, timeZone: timezone, ...location }];
-    },
-  );
+  const ranked = rankPlaces(query, await findCandidates(query, fetcher));
+  return withTimeZones(withoutDuplicates(ranked).slice(0, MAX_PLACES), fetcher);
 }

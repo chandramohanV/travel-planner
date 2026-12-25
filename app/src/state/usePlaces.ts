@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { api, type Place } from '../api/endpoints';
 
 const MIN_QUERY_LENGTH = 2;
-const TYPING_PAUSE_MS = 300;
+/** Long enough to be kind to the free services that answer. */
+const TYPING_PAUSE_MS = 500;
 
-export function usePlaces(query: string): Place[] {
-  const [found, setFound] = useState<{ query: string; places: Place[] }>({ query: '', places: [] });
+/** Null until a lookup for this text has finished, so that "no match" is never said too early. */
+export function usePlaces(query: string): Place[] | null {
+  const [found, setFound] = useState<{ query: string; places: Place[] } | null>(null);
   const wanted = query.trim();
 
   useEffect(() => {
@@ -22,5 +24,5 @@ export function usePlaces(query: string): Place[] {
     };
   }, [wanted]);
 
-  return found.query === wanted ? found.places : [];
+  return found?.query === wanted ? found.places : null;
 }

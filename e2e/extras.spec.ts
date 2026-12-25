@@ -214,5 +214,51 @@ test('trips saved on the phone by the previous version still open', async ({ pag
   );
   await page.reload();
   await expect(page.getByText('Pack the charger')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Open in Google Maps' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Search for "Rome" in Google Maps' })).toBeVisible();
+});
+
+test('the map button of a single stop opens what is known about it', async ({ page }) => {
+  const stayMapUrl = 'https://maps.app.goo.gl/kempervennen';
+  const park = stop('De Kempervennen');
+  const button = page.getByRole('region', { name: 'Map' }).getByRole('link', { name: /in Google Maps/ });
+  const cases = [
+    {
+      planned: { ...park, stayMapUrl, latitude: 51.33, longitude: 5.46 },
+      label: 'Open in Google Maps',
+      href: /query=51\.33%2C5\.46$/,
+    },
+    { planned: { ...park, stayMapUrl }, label: 'Open in Google Maps', href: stayMapUrl },
+    {
+      planned: park,
+      label: 'Search for "De Kempervennen" in Google Maps',
+      href: /query=De\+Kempervennen$/,
+    },
+  ];
+  for (const { planned, label, href } of cases) {
+    const trip = await plannedTrip(page, [planned]);
+    await page.goto(`/trips/${trip.id}`);
+    await expect(button).toHaveText(label);
+    await expect(button).toHaveAttribute('href', href);
+  }
+  await checkScreen(page, 'Map button that searches');
+});
+
+test('the lookup credits its sources and says when nothing matches', async ({ page }) => {
+  const place = { name: 'Porto', region: '', country: 'Portugal', timeZone: 'Europe/Lisbon' };
+  await page.route('**/api/places?q=Porto', (route) =>
+    route.fulfill({ json: { places: [{ ...place, latitude: 41.15, longitude: -8.61 }] } }),
+  );
+  await page.goto('/new');
+  const destination = page.getByRole('textbox', { name: 'Destination' });
+  await destination.fill('Porto');
+  await expect(page.getByRole('link', { name: /OpenStreetMap contributors/ })).toHaveAttribute(
+    'href',
+    'https://www.openstreetmap.org/copyright',
+  );
+  await checkScreen(page, 'Matching places');
+  await destination.fill('Nowhere Land');
+  await expect(page.getByRole('status').filter({ hasText: 'No place found.' })).toBeVisible();
+  await checkScreen(page, 'No place found');
+  await page.getByRole('button', { name: 'Create trip' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Nowhere Land' })).toBeVisible();
 });

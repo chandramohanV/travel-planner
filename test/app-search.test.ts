@@ -71,3 +71,30 @@ describe('directions', () => {
     expect(directions(stops.slice(0, 11))?.leftOut).toBe(0);
   });
 });
+
+describe('the map link of a one-stop trip', () => {
+  const stayMapUrl = 'https://maps.app.goo.gl/kempervennen';
+  const link = (extra: Partial<Stop>) => directions([stop('a', 'De Kempervennen', [], extra)]);
+
+  it('opens the link of the stay when the stop has no location', () => {
+    expect(link({ stayMapUrl })).toEqual({ url: stayMapUrl, leftOut: 0, searchedName: null });
+  });
+
+  it('keeps using the location when there is one', () => {
+    const located = link({ stayMapUrl, latitude: 51.33, longitude: 5.46 });
+    expect(located?.url).toBe('https://www.google.com/maps/search/?api=1&query=51.33%2C5.46');
+    expect(located?.searchedName).toBeNull();
+  });
+
+  it.each([null, 'https://example.com/maps'])('only searches the name with the stay link %s', (url) => {
+    const searched = link({ stayMapUrl: url });
+    expect(searched?.url).toContain('query=De+Kempervennen');
+    expect(searched?.searchedName).toBe('De Kempervennen');
+  });
+
+  it('leaves a route through several stops going by name', () => {
+    const route = directions([stop('a', 'Valkenswaard', [], { stayMapUrl }), stop('b', 'Antwerp')]);
+    expect(route?.url).toContain('origin=Valkenswaard');
+    expect(route?.searchedName).toBeNull();
+  });
+});

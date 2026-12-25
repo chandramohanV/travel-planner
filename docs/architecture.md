@@ -42,7 +42,7 @@ Codes: `import_failed` 502, `not_signed_in` 401, `wrong_passcode` 401, `too_many
 | `POST /api/trips/:tripId/share-links` | `{ guestName, role }` | 201 `{ link, token }`, owner only. The token is never shown again. |
 | `DELETE /api/trips/:tripId/share-links/:linkId` | | 204, stops sharing with that person |
 | `GET /api/guest` | | `GuestView`: `{ guestName, role, closesAt, trip }`, guests only |
-| `GET /api/places?q=` | | `{ places: { name, region, country, timeZone, latitude, longitude }[] }`, looked up at Open-Meteo. Latitude and longitude are both numbers or both null. |
+| `GET /api/places?q=` | | `{ places: { name, region, country, timeZone, latitude, longitude }[] }`, at most 6, the best match first. Looked up at Photon (OpenStreetMap: parks, hotels, sights) and Open-Meteo (towns) side by side; one may fail. Photon is also asked for the longest word alone. Places are ordered by the typed words they hold, duplicates removed, and Photon's time zones asked from Open-Meteo in one call. Latitude and longitude are both numbers or both null. |
 | `POST /api/trips/:tripId/booking-suggestions` | `{ emailText }`, at most 15,000 characters | `{ suggestions }` (`shared/bookingImport.ts`), owner only. Saves nothing. |
 | `GET /api/export?format=text` or `json` | | A download with every trip, stop, transport and instruction, and every saved list (`{ trips, lists }`). Files are listed by name only. |
 | `POST /api/trips/:tripId/copy` | `{ startDate, name? }` | 201 `Trip`, owner only |

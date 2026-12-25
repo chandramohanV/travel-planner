@@ -1,5 +1,6 @@
 // Types a destination. Matching places may be picked to also set the time zone, but never have to be.
 import { usePlaces } from '../state/usePlaces';
+import { NoPlaceFound, PlaceCredit } from './PlaceNotes';
 import { SpeechInput } from './SpeechField';
 
 export type Destination = {
@@ -22,7 +23,8 @@ type PlaceInputProps = {
 };
 
 export function PlaceInput({ value, onChange, onPick, onAdd, label, placeholder, ...rest }: PlaceInputProps) {
-  const places = usePlaces((rest.isLookingUp ?? true) ? value : '');
+  const found = usePlaces((rest.isLookingUp ?? true) ? value : '');
+  const places = found ?? [];
 
   return (
     <div className="place-input">
@@ -50,7 +52,7 @@ export function PlaceInput({ value, onChange, onPick, onAdd, label, placeholder,
       {places.length > 0 && (
         <ul className="list matches" aria-label="Matching places">
           {places.map((place) => (
-            <li key={`${place.name}-${place.region}-${place.country}-${place.timeZone}`}>
+            <li key={`${place.name}-${place.region}-${place.country}-${place.latitude},${place.longitude}`}>
               <button type="button" className="match" onClick={() => onPick(place)}>
                 <span className="row__title">{place.name}</span>
                 <span className="row__note">{[place.region, place.country].filter(Boolean).join(', ')}</span>
@@ -59,6 +61,8 @@ export function PlaceInput({ value, onChange, onPick, onAdd, label, placeholder,
           ))}
         </ul>
       )}
+      {places.length > 0 && <PlaceCredit />}
+      <NoPlaceFound isShown={found?.length === 0} />
     </div>
   );
 }
