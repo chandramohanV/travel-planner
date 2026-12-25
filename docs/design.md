@@ -72,7 +72,7 @@ Later parts stay out of the app until their phase.
 Built differently from the drawings in phase 4:
 
 - "Search all trips" is on the Trips screen as well as "Search this trip" on a trip.
-- An instruction shows the names of its PDFs, so that each opens with one tap, instead of "File attached". Its pictures are shown as a small square (see "Pictures").
+- An instruction shows the names of its PDFs, so that each opens with one tap, instead of "File attached". Its pictures are shown small beside it (see "Pictures").
 - The map shows the stops only, so a one-stop trip has one marker. It has zoom buttons, and names are in the route below rather than on the map.
 - "Copy trip", "Saved lists" and a stop's lists are screens that were not drawn.
 
@@ -92,9 +92,9 @@ Built differently from the drawings in phase 5 ("Found in your booking email" in
 
 The owner chose "A. Beside the item" from three drawings.
 
-- **In a list:** one square at the right edge of the instruction, 72 px on phones and 80 px on computers, the picture cut to fill it, with a 1 px border and the control radius. It shows the first picture, with "+3" when there are three more, and opens them all. No file name. The "Map" link then moves under the text, beside the PDFs and "Reminder set".
+- **In a list:** one landscape box at the right edge of the instruction, the same on every row: 96 × 72 px on phones and 120 × 88 px on computers, white, with 4 px padding, a 1 px border and the control radius. The picture is shown whole and centred, never cropped. It shows the first picture, with "+3" over the corner when there are three more, and opens them all. No file name. The "Map" link then moves under the text, beside the PDFs and "Reminder set".
 - **Opened:** full screen on a dark ground: the instruction as title, "1 of 4", close, the whole picture, previous and next (not with one picture) and "Save".
-- **Editing:** 72 px squares named "Picture 1", "Picture 2", with "Saved" or "Added when you save" (dashed blue outline), and an icon button to remove each. PDFs have a paperclip in the same column and keep their name, which opens them.
+- **Editing:** the phone-size box (96 × 72 px) on every screen, named "Picture 1", "Picture 2", with "Saved" or "Added when you save" (dashed blue outline), and an icon button to remove each. PDFs have a paperclip centred in the same column and keep their name, which opens them.
 - A picture that cannot be shown, or any picture without a connection, is a plain tile with a picture icon and "Photo".
 
 Not drawn yet: sign-in, export, editing a stop or transport, deleting, empty lists, errors, and the laptop layout. Phase 1 needs them. Follow the same components.

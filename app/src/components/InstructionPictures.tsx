@@ -1,4 +1,4 @@
-// The pictures of one row of the list: the first as a small square, which opens them all.
+// The pictures of one row of the list: the first in a small box, which opens them all.
 import { useState } from 'react';
 import type { Attachment } from '../../../shared/attachments';
 import { PictureButton } from './PictureButton';

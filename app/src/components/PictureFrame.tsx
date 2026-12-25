@@ -1,4 +1,4 @@
-// A picture filling a fixed square, or a plain tile when it cannot be shown. The square keeps its size.
+// A picture shown whole in a fixed box, or a plain tile when it cannot be shown. The box keeps its size.
 import { useCallback, useState } from 'react';
 import { Icon } from './Icon';
 

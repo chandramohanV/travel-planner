@@ -1,11 +1,12 @@
 // Files on instructions: what is accepted, who may open them and when they are removed from storage.
+import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  centredSquare,
   MAX_ATTACHMENT_BYTES,
   MAX_GUEST_LINK_ATTACHMENT_BYTES,
   MAX_PREVIEW_BYTES,
   MAX_TOTAL_ATTACHMENT_BYTES,
+  previewSize,
 } from '../shared/attachments';
 import type { CreatedShareLink, ShareRole } from '../shared/share';
 import type { Trip } from '../shared/trip';
@@ -411,10 +412,33 @@ describe('previews', () => {
     expect(await storedKeys()).toEqual(used);
   });
 
-  it('is cut from the middle of a picture', () => {
-    expect(centredSquare(400, 300)).toEqual({ x: 50, y: 0, side: 300 });
-    expect(centredSquare(300, 500)).toEqual({ x: 0, y: 100, side: 300 });
-    expect(centredSquare(1, 1)).toEqual({ x: 0, y: 0, side: 1 });
+  it('forgotten by migration 0007 can be made again, and the sweep removes the old one', async () => {
+    const id = await picture();
+    await put(id);
+    const migrations = env.TEST_MIGRATIONS as { name: string; queries: string[] }[];
+    const forget = migrations.find(({ name }) => name.startsWith('0007'))?.queries ?? [];
+    expect(forget).not.toEqual([]);
+    for (const query of forget) await testEnv.DB.prepare(query).run();
+    expect((await client.send('GET', previewPath(id))).status).toBe(404);
+    expect((await put(id)).status).toBe(200);
+    expect(await storedKeys()).toHaveLength(3);
+
+    await sweepOrphans(testEnv, new Date(), 1);
+    expect(await storedKeys()).toHaveLength(3);
+    await sweepOrphans(testEnv, new Date(Date.now() + 25 * 60 * 60 * 1000), 1);
+    expect(await storedKeys()).toHaveLength(2);
+    const original = await client.send('GET', `${base}/attachments/${id}`);
+    expect(new Uint8Array(await original.arrayBuffer())).toEqual(PNG);
+  });
+
+  it.each([
+    ['a wide picture', [900, 300], [360, 120]],
+    ['a square one', [600, 600], [264, 264]],
+    ['a tall one', [300, 900], [88, 264]],
+    ['a small one, never enlarged', [100, 50], [100, 50]],
+    ['a very long strip', [10000, 2], [360, 1]],
+  ] as const)('keeps the proportions of %s', (_what, [width, height], [fitWidth, fitHeight]) => {
+    expect(previewSize(width, height)).toEqual({ width: fitWidth, height: fitHeight });
   });
 });
 
