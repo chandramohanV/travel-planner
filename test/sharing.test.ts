@@ -107,7 +107,6 @@ const ROUTES: Row[] = [
   ['PUT', (t) => `${t.note}/done`, { done: true, changedAt: BEFORE }, EDITING(200)],
   // The owner's instruction: no guest may delete it.
   ['DELETE', (t) => t.note, undefined, [401, 403, 403, 404]],
-  ['GET', () => '/api/places?q=rome', undefined, [401, 403, 200, 200]],
   ['GET', () => '/api/export?format=json', undefined, OWNER_ONLY],
   ['POST', (t) => `${t.base}/copy`, { startDate: '2027-07-01' }, OWNER_ONLY],
   ['POST', (t) => `${t.base}/stops/${t.rome}/lists/${t.listId}`, undefined, OWNER_ONLY],
@@ -286,7 +285,7 @@ describe('limits', () => {
     expect((await ownerTrip('GET', trip.base)).stops[0]?.instructions).toHaveLength(200);
   });
 
-  it('lets a link change or look up 120 times in 10 minutes, and read freely', async () => {
+  it('lets a link change 120 times in 10 minutes, and read freely', async () => {
     const trip = await sharedTrip();
     const { token } = trip.edit;
     const uses = async () =>
@@ -295,14 +294,12 @@ describe('limits', () => {
         .first<{ n: number }>();
     await guest(token, 'GET', trip.base);
     expect(await uses()).toEqual({ n: 0 });
-    await guest(token, 'GET', '/api/places?q=rome');
+    const change = () => guest(token, 'PATCH', trip.note, { text: 'z' });
+    await change();
     expect(await uses()).toEqual({ n: 1 });
     await testEnv.DB.prepare('UPDATE share_links SET window_uses = 119').run();
-    const change = () => guest(token, 'PATCH', trip.note, { text: 'z' });
     expect((await change()).status).toBe(200);
-    for (const response of [await change(), await guest(token, 'GET', '/api/places?q=rome')]) {
-      expect(await errorOf(response)).toMatchObject({ status: 429, code: 'too_many_attempts' });
-    }
+    expect(await errorOf(await change())).toMatchObject({ status: 429, code: 'too_many_attempts' });
     expect(await uses()).toEqual({ n: 120 });
     expect((await guest(token, 'GET', trip.base)).status).toBe(200);
     clock = new Date(clock.getTime() + 10 * 60 * 1000);

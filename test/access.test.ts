@@ -20,7 +20,6 @@ const PROTECTED_ROUTES = [
   ['PATCH', '/api/trips/t/instructions/i'],
   ['DELETE', '/api/trips/t/instructions/i'],
   ['PUT', '/api/trips/t/instructions/i/done'],
-  ['GET', '/api/places?q=rome'],
   ['GET', '/api/guest'],
   ['GET', '/api/trips/t/share-links'],
   ['POST', '/api/trips/t/share-links'],

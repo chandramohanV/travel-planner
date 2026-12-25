@@ -1,5 +1,5 @@
 // Fake Photon and Open-Meteo answers, shaped like the real ones.
-import type { Dependencies } from '../worker/env';
+import type { PlaceFetch } from '../app/src/places/sources';
 
 type Point = [longitude: number, latitude: number];
 
@@ -50,7 +50,7 @@ function answerTo(url: URL, { photon, towns = [], zones = [] }: FakeServices): o
 
 export function fakeServices(services: FakeServices) {
   const requested: URL[] = [];
-  const fetch: Dependencies['fetch'] = (address) => {
+  const fetch: PlaceFetch = (address) => {
     const url = new URL(address);
     requested.push(url);
     const answer = answerTo(url, services);

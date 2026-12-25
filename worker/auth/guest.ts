@@ -34,7 +34,6 @@ export const GUEST_ROUTES: Readonly<Record<string, ShareRole>> = {
   'PATCH /api/trips/:tripId/instructions/:instructionId': 'edit',
   'PUT /api/trips/:tripId/instructions/:instructionId/done': 'edit',
   'DELETE /api/trips/:tripId/instructions/:instructionId': 'edit',
-  'GET /api/places': 'edit',
   'GET /api/trips/:tripId/attachments/:attachmentId': 'view',
   'POST /api/trips/:tripId/instructions/:instructionId/attachments': 'edit',
   'DELETE /api/trips/:tripId/attachments/:attachmentId': 'edit',
@@ -65,11 +64,9 @@ export async function resolveGuest(c: Context<AppEnv>, token: string, now: Date)
   return { kind: 'guest', linkId, tripId, role, guestName };
 }
 
-const PLACES_PATH = '/api/places';
-
-/** Limits what a link can change or look up. Reading the trip is not counted and writes nothing. */
+/** Limits what a link can change. Reading the trip is not counted and writes nothing. */
 export async function limitGuestUse(c: Context<AppEnv>, { linkId }: Guest, now: Date): Promise<void> {
-  const isRead = c.req.method === 'GET' && c.req.path !== PLACES_PATH;
+  const isRead = c.req.method === 'GET';
   if (!isRead && !(await countLinkUse(c.env.DB, linkId, now))) {
     throw new ApiError('too_many_attempts', 'Too many changes at once. Wait 10 minutes and try again.');
   }

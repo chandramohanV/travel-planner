@@ -1,5 +1,5 @@
 // Puts the places of several services in one order, the best match for the typed text first.
-import type { Candidate } from './placeSources';
+import type { Candidate } from './sources';
 
 /** A shorter word, such as "the" or "new", says too little to be searched on its own. */
 const MIN_LONE_WORD_LENGTH = 4;

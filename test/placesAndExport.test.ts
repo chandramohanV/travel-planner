@@ -1,78 +1,11 @@
-// Place lookup (with fake place services) and the downloads.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Dependencies } from '../worker/env';
+// The downloads.
+import { beforeEach, describe, expect, it } from 'vitest';
 import { call, errorOf, resetDatabase, signedInClient, signIn } from './api';
-import { fakeServices } from './placeServices';
 
 let cookie: string;
 beforeEach(async () => {
-  // Failed lookups are logged on purpose; keep the test output readable.
-  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   await resetDatabase();
   cookie = await signIn();
-});
-
-const search = (fetch: Dependencies['fetch'], q = 'Rome') =>
-  call('GET', `/api/places?q=${encodeURIComponent(q)}`, { cookie, dependencies: { fetch } });
-
-describe('GET /api/places', () => {
-  it('returns places that have a time zone', async () => {
-    const results = [
-      {
-        name: 'Rome',
-        admin1: 'Lazio',
-        country: 'Italy',
-        timezone: 'Europe/Rome',
-        latitude: 41.89,
-        longitude: 12.48,
-      },
-      { name: 'Unplaced', timezone: 'Europe/Rome' },
-      { name: 'Nowhere' },
-    ];
-    const { fetch, requested } = fakeServices({ towns: results });
-    const response = await search(fetch, 'Rome & co');
-    expect(await response.json()).toEqual({
-      places: [
-        {
-          name: 'Rome',
-          region: 'Lazio',
-          country: 'Italy',
-          timeZone: 'Europe/Rome',
-          latitude: 41.89,
-          longitude: 12.48,
-        },
-        {
-          name: 'Unplaced',
-          region: '',
-          country: '',
-          timeZone: 'Europe/Rome',
-          latitude: null,
-          longitude: null,
-        },
-      ],
-    });
-    expect(requested.map(String)).toContain(
-      'https://geocoding-api.open-meteo.com/v1/search?name=Rome+%26+co&count=5&language=en&format=json',
-    );
-  });
-
-  it('returns an empty list when nothing matches', async () => {
-    const response = await search(() => Promise.resolve(Response.json({})));
-    expect(await response.json()).toEqual({ places: [] });
-  });
-
-  it.each<[string, Dependencies['fetch']]>([
-    ['cannot be reached', () => Promise.reject(new Error('offline'))],
-    ['fails', () => Promise.resolve(new Response('', { status: 500 }))],
-    ['answers something else', () => Promise.resolve(Response.json({ results: 'no' }))],
-  ])('says so when the lookup %s', async (_case, fetch) => {
-    expect(await errorOf(await search(fetch))).toMatchObject({ status: 502, code: 'lookup_failed' });
-  });
-
-  it.each(['', 'a', 'a'.repeat(101)])('refuses the search text "%s"', async (q) => {
-    const error = await errorOf(await search(() => Promise.reject(new Error('unused')), q));
-    expect(error).toMatchObject({ status: 400, code: 'invalid', field: 'q' });
-  });
 });
 
 describe('GET /api/export', () => {

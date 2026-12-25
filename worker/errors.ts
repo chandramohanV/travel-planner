@@ -9,7 +9,6 @@ const STATUS_BY_CODE = {
   link_closed: 410,
   too_many_attempts: 429,
   internal: 500,
-  lookup_failed: 502,
   import_failed: 502,
 } as const;
 
