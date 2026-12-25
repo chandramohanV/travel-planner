@@ -8,6 +8,7 @@ import { BookingSuggestionCard } from '../components/BookingSuggestionCard';
 import { Field } from '../components/Field';
 import { BackLink, Page, PageTitle } from '../components/Page';
 import { SaveError } from '../components/SaveError';
+import { SpeechTextarea } from '../components/SpeechField';
 import { useTrips } from '../state/trips';
 import { useSave } from '../state/useSave';
 import '../styles/bookingImport.css';
@@ -53,12 +54,14 @@ export function BookingImportScreen({ trip }: { trip: Trip }) {
       <form className="form" onSubmit={submit} noValidate>
         <Field label="Text of the booking email" error={textError}>
           {(props) => (
-            <textarea
+            <SpeechTextarea
               {...props}
               className="booking-email"
               rows={10}
+              maxLength={null}
               value={emailText}
-              onChange={(event) => setEmailText(event.target.value)}
+              speechLabel="booking email"
+              onValue={setEmailText}
             />
           )}
         </Field>
