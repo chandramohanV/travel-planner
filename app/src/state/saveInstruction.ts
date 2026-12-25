@@ -1,8 +1,10 @@
 // Saving an instruction with its reminder and files, so that a failed step can simply be saved again.
+import { isPicture } from '../../../shared/attachments';
 import type { Reminder } from '../../../shared/reminders';
 import type { NewInstruction, Trip } from '../../../shared/trip';
 import { upload, type Result } from '../api/client';
 import { api, uploadPath } from '../api/endpoints';
+import { makePreview } from './makePreview';
 
 type Job = {
   tripId: string;
@@ -36,6 +38,29 @@ const kept = <T>(result: Result<T>): Result<T> =>
         error: { ...result.error, message: `The instruction is saved. ${result.error.message}` },
       };
 
+const attachmentsOf = (trip: Trip, instructionId: string) =>
+  trip.stops.flatMap((stop) => stop.instructions).find(({ id }) => id === instructionId)?.attachments ?? [];
+
+/**
+ * The trip with a preview of the picture just sent. Without one the list shows the file itself, so a
+ * failure is not reported.
+ */
+async function withPreview(
+  trip: Trip,
+  { tripId, instructionId }: { tripId: string; instructionId: string },
+  file: File,
+  knownIds: string[],
+): Promise<Trip> {
+  const added = attachmentsOf(trip, instructionId).find(
+    ({ id, size }) => !knownIds.includes(id) && size === file.size,
+  );
+  if (!added || !isPicture(added.contentType)) return trip;
+  const preview = await makePreview(file);
+  if (!preview) return trip;
+  const saved = await api.savePreview(tripId, added.id, preview);
+  return saved.ok ? saved.data : trip;
+}
+
 export async function saveInstruction(job: Job, progress: Progress): Promise<Result<Trip>> {
   const { tripId, stopId, instructionId, fields, reminder, files } = job;
   let result = instructionId
@@ -51,12 +76,15 @@ export async function saveInstruction(job: Job, progress: Progress): Promise<Res
     progress.onSaved(result.data, id);
   }
   for (const file of files) {
+    const knownAttachmentIds = attachmentsOf(result.data, id).map((attachment) => attachment.id);
     progress.onSending(file, 0);
     result = await upload<Trip>(uploadPath(tripId, id, file.name), file, (share) =>
       progress.onSending(file, share),
     );
     if (!result.ok) return kept(result);
-    progress.onSent(file, result.data);
+    const saved = await withPreview(result.data, { tripId, instructionId: id }, file, knownAttachmentIds);
+    result = { ok: true, data: saved };
+    progress.onSent(file, saved);
   }
   return result;
 }

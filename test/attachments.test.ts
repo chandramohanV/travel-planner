@@ -1,8 +1,10 @@
 // Files on instructions: what is accepted, who may open them and when they are removed from storage.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  centredSquare,
   MAX_ATTACHMENT_BYTES,
   MAX_GUEST_LINK_ATTACHMENT_BYTES,
+  MAX_PREVIEW_BYTES,
   MAX_TOTAL_ATTACHMENT_BYTES,
 } from '../shared/attachments';
 import type { CreatedShareLink, ShareRole } from '../shared/share';
@@ -60,7 +62,13 @@ describe('uploading', () => {
     const response = await upload(PNG, 'photo.png');
     expect(response.status).toBe(201);
     const [file] = attachmentsOf(await readJson<Trip>(response));
-    expect(file).toEqual({ id: file?.id, name: 'photo.png', contentType: 'image/png', size: PNG.length });
+    expect(file).toEqual({
+      id: file?.id,
+      name: 'photo.png',
+      contentType: 'image/png',
+      size: PNG.length,
+      hasPreview: false,
+    });
     expect(await storedKeys()).toHaveLength(1);
   });
 
@@ -242,6 +250,171 @@ describe('the daily sweep', () => {
     expect(await storedKeys()).toHaveLength(2);
     await sweepOrphans(testEnv, tomorrow(), 1);
     expect(await storedKeys()).toEqual([]);
+  });
+});
+
+describe('previews', () => {
+  const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const previewPath = (id: string, trip = base) => `${trip}/attachments/${id}/preview`;
+  const put = (id: string, body = JPEG, headers: Record<string, string> = { Cookie: cookie }) =>
+    call('PUT', previewPath(id), { headers, rawBody: body });
+  const picture = () => uploaded(PNG, 'photo.png');
+  const jpegOf = (bytes: number) => {
+    const file = new Uint8Array(bytes);
+    file.set(JPEG);
+    return file;
+  };
+
+  it('is stored, told in the trip without its key and served locked down', async () => {
+    const id = await picture();
+    const response = await put(id);
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(attachmentsOf(JSON.parse(text) as Trip)).toEqual([
+      { id, name: 'photo.png', contentType: 'image/png', size: PNG.length, hasPreview: true },
+    ]);
+    for (const key of await storedKeys()) expect(text).not.toContain(key);
+
+    const served = await client.send('GET', previewPath(id));
+    expect(new Uint8Array(await served.arrayBuffer())).toEqual(JPEG);
+    expect(Object.fromEntries(served.headers)).toMatchObject({
+      'content-type': 'image/jpeg',
+      'content-security-policy': "default-src 'none'; sandbox",
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'no-store',
+    });
+    const original = await client.send('GET', `${base}/attachments/${id}`);
+    expect(new Uint8Array(await original.arrayBuffer())).toEqual(PNG);
+  });
+
+  it('is left out of the export', async () => {
+    await put(await picture());
+    expect(await (await client.send('GET', '/api/export?format=json')).text()).not.toContain('hasPreview');
+  });
+
+  it('is not found while there is none', async () => {
+    expect((await client.send('GET', previewPath(await picture()))).status).toBe(404);
+  });
+
+  it('is a JPEG of at most 100 KB, counted while reading', async () => {
+    const id = await picture();
+    for (const body of [PNG, PDF, new Uint8Array(), jpegOf(MAX_PREVIEW_BYTES + 1)]) {
+      expect((await errorOf(await put(id, body))).message).toContain('JPEG picture');
+    }
+    const small = { Cookie: cookie, 'Content-Length': '5' };
+    expect((await put(id, jpegOf(MAX_PREVIEW_BYTES + 1), small)).status).toBe(400);
+    expect(await storedKeys()).toHaveLength(1);
+    expect((await put(id, jpegOf(MAX_PREVIEW_BYTES))).status).toBe(200);
+  });
+
+  it('is only for a picture', async () => {
+    expect((await put(await uploaded())).status).toBe(400);
+    expect(await storedKeys()).toHaveLength(1);
+  });
+
+  it('is set once, also when two arrive at once', async () => {
+    const id = await picture();
+    const statuses = (await Promise.all([put(id), put(id)])).map((response) => response.status);
+    expect(statuses.sort()).toEqual([200, 400]);
+    expect((await put(id)).status).toBe(400);
+    expect(await storedKeys()).toHaveLength(2);
+  });
+
+  it('counts in the total limit, for itself and for later files', async () => {
+    const first = await picture();
+    const second = await picture();
+    await testEnv.DB.prepare('UPDATE attachments SET size = ? WHERE id = ?')
+      .bind(MAX_TOTAL_ATTACHMENT_BYTES - PNG.length - JPEG.length, first)
+      .run();
+    expect((await put(second, jpegOf(JPEG.length + 1))).status).toBe(400);
+    expect(await storedKeys()).toHaveLength(2);
+    expect((await put(second)).status).toBe(200);
+    expect((await errorOf(await upload(PDF))).message).toContain('no room');
+    expect(await storedKeys()).toHaveLength(3);
+  });
+
+  it("counts in the link's limit, for itself and for later files", async () => {
+    const headers = await guest('edit');
+    await upload(PNG, 'a.png', headers);
+    const trip = await readJson<Trip>(await upload(PNG, 'b.png', headers));
+    const [first, second] = attachmentsOf(trip).map((file) => file.id);
+    await testEnv.DB.prepare('UPDATE attachments SET size = ? WHERE id = ?')
+      .bind(MAX_GUEST_LINK_ATTACHMENT_BYTES - PNG.length - JPEG.length, first)
+      .run();
+    expect((await put(second ?? '', jpegOf(JPEG.length + 1), headers)).status).toBe(400);
+    expect((await put(second ?? '', JPEG, headers)).status).toBe(200);
+    expect((await errorOf(await upload(PDF, 'c.pdf', headers))).message).toContain('at most 100 MB');
+    expect(await storedKeys()).toHaveLength(3);
+  });
+
+  it('is added by an edit guest only to a picture of their own link', async () => {
+    const owners = await picture();
+    const headers = await guest('edit');
+    const trip = await readJson<Trip>(await upload(PNG, 'mine.png', headers));
+    const mine = attachmentsOf(trip)[1]?.id ?? '';
+    expect((await put(owners, JPEG, headers)).status).toBe(403);
+    expect((await put(mine, JPEG, await guest('edit'))).status).toBe(403);
+    expect((await put(mine, JPEG, await guest('view'))).status).toBe(403);
+    expect((await put(mine, JPEG, headers)).status).toBe(200);
+    expect(await storedKeys()).toHaveLength(3);
+  });
+
+  it('is read by a view guest only while their link is open', async () => {
+    const id = await picture();
+    await put(id);
+    const headers = await guest('view');
+    const open = () => call('GET', previewPath(id), { headers });
+    expect((await open()).status).toBe(200);
+    const later = await call('GET', previewPath(id), {
+      headers,
+      dependencies: { now: () => new Date('2030-01-01') },
+    });
+    expect(later.status).toBe(410);
+    expect((await open()).status).toBe(410);
+    expect((await put(id, JPEG, headers)).status).toBe(410);
+  });
+
+  it('is not reached through another trip', async () => {
+    const id = await picture();
+    await put(id);
+    const other = await client.newTrip('Oslo');
+    const otherBase = `/api/trips/${other.id}`;
+    expect((await client.send('GET', previewPath(id, otherBase))).status).toBe(404);
+    const headers = await guest('view');
+    const shared = await client.send('POST', `${otherBase}/share-links`, { guestName: 'x', role: 'edit' });
+    const { token } = await readJson<CreatedShareLink>(shared);
+    const outsider = { Authorization: `Guest ${token}` };
+    expect((await call('GET', previewPath(id), { headers: outsider })).status).toBe(404);
+    expect((await call('GET', previewPath(id, otherBase), { headers: outsider })).status).toBe(404);
+    expect((await put(id, JPEG, outsider)).status).toBe(404);
+    expect((await call('GET', previewPath(id), { headers })).status).toBe(200);
+  });
+
+  it.each<[string, () => string]>([
+    ['the file', () => ''],
+    ['the instruction', () => note],
+    ['the stop', () => `${base}/stops/${stopId}?confirm=true`],
+    ['the trip', () => base],
+  ])('goes when %s is deleted', async (_what, path) => {
+    const id = await picture();
+    await put(id);
+    const response = await client.send('DELETE', path() || `${base}/attachments/${id}`);
+    expect(response.ok).toBe(true);
+    expect(await storedKeys()).toEqual([]);
+  });
+
+  it('survives the sweep while in use, and an unused one does not', async () => {
+    await put(await picture());
+    const used = await storedKeys();
+    await testEnv.FILES.put('left-over-preview', 'x');
+    await sweepOrphans(testEnv, new Date(Date.now() + 25 * 60 * 60 * 1000), 1);
+    expect(await storedKeys()).toEqual(used);
+  });
+
+  it('is cut from the middle of a picture', () => {
+    expect(centredSquare(400, 300)).toEqual({ x: 50, y: 0, side: 300 });
+    expect(centredSquare(300, 500)).toEqual({ x: 0, y: 100, side: 300 });
+    expect(centredSquare(1, 1)).toEqual({ x: 0, y: 0, side: 1 });
   });
 });
 

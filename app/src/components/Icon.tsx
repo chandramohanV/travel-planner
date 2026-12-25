@@ -56,6 +56,14 @@ const SHAPES = {
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </>
   ),
+  forward: <path d="M9 5l7 7-7 7" />,
+  download: <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />,
+  picture: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M4 17l5-5 4 4 3-3 4 4M15.5 9v.5" />
+    </>
+  ),
   other: <path d="M5 12h14M14 7l5 5-5 5" />,
 };
 

@@ -10,6 +10,11 @@
   --line: #d3d9de;
   --ground: #f1f4f6;
   --white: #fff;
+  --picture-border: #c3cbd3;
+  --viewer-ground: #101216;
+  --viewer-control: #24272d;
+  --viewer-control-border: #5a6069;
+  --viewer-grey-text: #b8bec7;
 
   --font-body: 'Barlow', Arial, sans-serif;
   --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
@@ -27,4 +32,12 @@
   --control-height: 52px;
   --page-width: 640px;
   --gutter: 20px;
+  --picture-size: 72px;
+}
+
+/* Computers have room for a slightly larger picture in a list. */
+@media (min-width: 700px) {
+  .row {
+    --picture-size: 80px;
+  }
 }

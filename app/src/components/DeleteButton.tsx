@@ -4,6 +4,7 @@ import type { Result } from '../api/client';
 import { useCloseOnSignOut } from '../state/useCloseOnSignOut';
 import { useSave } from '../state/useSave';
 import { ConfirmDialog } from './ConfirmDialog';
+import { Icon, type IconName } from './Icon';
 
 type DeleteButtonProps<T> = {
   label: string;
@@ -11,6 +12,8 @@ type DeleteButtonProps<T> = {
   accessibleName?: string;
   title: string;
   message: string;
+  /** Shows this icon instead of the label, which then only confirms; needs an `accessibleName`. */
+  icon?: IconName;
   remove: () => Promise<Result<T>>;
   onRemoved: (data: T) => void;
 };
@@ -20,6 +23,7 @@ export function DeleteButton<T>({
   accessibleName,
   title,
   message,
+  icon,
   remove,
   onRemoved,
 }: DeleteButtonProps<T>) {
@@ -36,11 +40,11 @@ export function DeleteButton<T>({
     <>
       <button
         type="button"
-        className="button button--quiet-danger"
+        className={icon ? 'icon-button quiet' : 'button button--quiet-danger'}
         aria-label={accessibleName}
         onClick={() => setIsAsking(true)}
       >
-        {label}
+        {icon ? <Icon name={icon} size={20} /> : label}
       </button>
       {isAsking && (
         <ConfirmDialog

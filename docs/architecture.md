@@ -53,6 +53,8 @@ Codes: `import_failed` 502, `not_signed_in` 401, `wrong_passcode` 401, `too_many
 | `POST /api/trips/:tripId/instructions/:instructionId/attachments?name=` | The file itself as the body | 201 `Trip` |
 | `GET /api/trips/:tripId/attachments/:attachmentId` | | The file |
 | `DELETE /api/trips/:tripId/attachments/:attachmentId` | | `Trip` |
+| `PUT /api/trips/:tripId/attachments/:attachmentId/preview` | A JPEG as the body, at most 100 KB | `Trip`. Only for a picture that has no preview yet. |
+| `GET /api/trips/:tripId/attachments/:attachmentId/preview` | | The preview, `image/jpeg`; 404 when there is none |
 | `PUT /api/trips/:tripId/instructions/:instructionId/reminder` | `{ kind, at? }`: `none`, `arrival`, `day_before` or `at`; `at` (local) only for `at` | `Trip`, owner only |
 | `GET /api/reminders/config` | | `{ enabled: true, publicKey }` or `{ enabled: false, publicKey: null, message }`, owner only |
 | `POST /api/reminders/subscriptions` | `PushSubscription.toJSON()` | 204, owner only |
@@ -131,16 +133,17 @@ The app opens a link as `/g#<token>`, so the token is never part of a URL sent t
 The server always sends them; trips saved on a phone by an older app version lack them, so their types are optional.
 
 - `Stop.latitude`, `Stop.longitude`
-- `Instruction.attachments`: `{ id, name, contentType, size, isMine? }[]`, oldest first
+- `Instruction.attachments`: `{ id, name, contentType, size, hasPreview?, isMine? }[]`, oldest first. The JSON export leaves out `hasPreview`.
 - `Instruction.reminder`: `{ kind, at }`, for the owner only
 
 ## Attachments
 
 - **Accepted:** PDF, JPEG, PNG, WebP and HEIC, decided by the first bytes of the content. At most 10 MB (counted while reading), 10 per instruction, 100 MB stored per guest link and 5 GB together. Limits and types: `shared/attachments.ts`.
-- **Storage:** R2 bucket `travel-planner-files`, random keys. Names are plain text in D1.
+- **Storage:** R2 bucket `travel-planner-files`, random keys. Names are plain text in D1. A preview is a second object, under `attachments.preview_key`; the keys never leave the server.
+- **Previews:** after a picture is uploaded, the browser cuts a 240 × 240 JPEG from its middle and sends it, so that lists do not load whole photos. Best effort: a browser that cannot read the picture (HEIC in Chrome) sends none. Its bytes count in the per-link and total limits. An "edit" guest adds one only to a file of their own link. Without a preview, lists show the file itself, loaded when it comes near the screen.
 - **Serving:** through the Worker, checked like every request: `Content-Disposition: inline` with the name as in RFC 5987, a CSP that allows nothing (sandboxed too, except for PDFs), `nosniff`, `no-store`. A guest has to fetch with the `Authorization` header and show a blob URL.
 - **Guests:** "can view" opens files; "can edit" also adds them and deletes the ones added through the same link. A guest cannot delete their instruction once someone else added a file to it.
-- **Removal:** deleting a file, instruction, stop or trip removes the objects after the rows. A daily job removes objects older than a day that no row points at, up to 1,000 per run, continuing where it stopped.
+- **Removal:** deleting a file, instruction, stop or trip removes the objects, previews included, after the rows. A daily job removes objects older than a day that no row points at, as a file or a preview, up to 1,000 per run, continuing where it stopped.
 
 ## Reminders
 

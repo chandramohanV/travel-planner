@@ -215,6 +215,7 @@ export function InstructionScreen({ trip, stop, instruction: opened }: Instructi
       </form>
       <Attachments
         tripId={trip.id}
+        title={instruction?.text ?? ''}
         saved={instruction?.attachments ?? []}
         chosen={files}
         onChoose={setFiles}
