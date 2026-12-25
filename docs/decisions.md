@@ -38,6 +38,7 @@ The owner asked for all phases to be built without stopping, with questions at t
 | Offline, a guest stops seeing the saved copy once the closing time has passed on the device. It is deleted only when the server says the link is closed. | A wrong clock must not destroy the copy |
 | A link is shown once, right after it is made | Only its hash is stored |
 | A link allows 120 changes in 10 minutes, and a stop holds 200 instructions | A forwarded link cannot fill the database |
+| On computers, the booking email text and the emergency number have a microphone too. A dictated email is not cut to length, and words that are not a number are not put in the number field. | The owner wants to speak instead of type. A silent cut would lose part of an email, and a wrong emergency number is worse than none. |
 
 The microphone uses the browser's own speech recognition. The browser's maker (Google for Chrome) may process the audio on its servers; this app never receives or stores audio.
 | The map uses OpenStreetMap, not a Google map | No key, no billing account and no cost. "Open in Google Maps" is one tap away. |

@@ -41,9 +41,9 @@ The owner uses it on a phone while travelling and on a phone or laptop while pla
 
 ### Speaking instead of typing (phase 4)
 
-- On a computer, every free-text field has a microphone button: search, destination, trip name, instruction and detail, place to stay and its note, transport note, list names and a guest's name. Guests have it too.
-- Passcode, links, dates, times, numbers, the phone number and pasted emails have none. Phones have none, because their keyboard has its own, and nor do browsers without speech recognition.
-- What was typed is never lost. Words go in at the cursor; a search is replaced. In a field with several lines, each dictation starts on a new line. What does not fit is cut off, with a message.
+- On a computer, every free-text field has a microphone button: search, destination, trip name, instruction and detail, place to stay and its note, transport note, list names, a guest's name, the text of a booking email and the emergency number. Guests have it too.
+- Passcode, links, dates, times and numbers such as nights have none. Phones have none, because their keyboard has its own, and nor do browsers without speech recognition.
+- What was typed is never lost. Words go in at the cursor; a search and the emergency number are replaced. In a field with several lines, each dictation starts on a new line. What does not fit is cut off, with a message; a booking email is never cut, and saying it is too long is left to its check. The emergency number takes only what sounds like a telephone number.
 
 ### Today (phase 2)
 

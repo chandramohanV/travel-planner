@@ -11,21 +11,31 @@ type SpeechProps = {
   onValue: (value: string) => void;
   /** Names the field in the button: "Dictate detail". */
   speechLabel: string;
-  maxLength: number;
+  /** `null` when the length is only checked on save, so that neither a paste nor speech is cut short. */
+  maxLength: number | null;
+  /** For a field that takes only one kind of text. */
+  heardAs?: {
+    /** What to put in the field for the words heard, or `null` to leave it as it is. */
+    read: (heard: string) => string | null;
+    refusal: string;
+  };
 };
 
 const CUT = 'That was too long for this field. The end was left out.';
 
 /** What a field needs to take dictation: its ref, the mic button and what to say about it. */
-function useDictatedField({ value, onValue, speechLabel, maxLength }: SpeechProps, mode: Dictation['mode']) {
+function useDictatedField(props: SpeechProps, mode: Dictation['mode']) {
+  const { value, onValue, speechLabel, maxLength, heardAs } = props;
   const control = useRef<Control | null>(null);
   /** Until the field has had a cursor, words go at the end of it. */
   const hasCursor = useRef(false);
   const nextCursor = useRef<number | null>(null);
-  const [isCut, setIsCut] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const hasMic = useHasMic();
 
-  const speech = useDictation((spoken) => {
+  const speech = useDictation((heard) => {
+    const spoken = heardAs ? heardAs.read(heard) : heard;
+    if (spoken === null) return setNote(heardAs?.refusal ?? null);
     const field = control.current;
     if (!field) return;
     const end = field.value.length;
@@ -35,10 +45,10 @@ function useDictatedField({ value, onValue, speechLabel, maxLength }: SpeechProp
       end: hasCursor.current ? (field.selectionEnd ?? end) : end,
       spoken,
       mode,
-      maxLength,
+      maxLength: maxLength ?? Number.POSITIVE_INFINITY,
     });
     nextCursor.current = result.cursor;
-    setIsCut(result.isCut);
+    setNote(result.isCut ? CUT : null);
     onValue(result.value);
   });
 
@@ -57,16 +67,16 @@ function useDictatedField({ value, onValue, speechLabel, maxLength }: SpeechProp
     hasCursor.current = true;
   }, []);
   const onMic = () => {
-    setIsCut(false);
+    setNote(null);
     speech.toggle();
   };
-  return { attach, onFocus, hasMic, mic: { ...speech, isCut, label: speechLabel, onMic } };
+  return { attach, onFocus, hasMic, mic: { ...speech, note, label: speechLabel, onMic } };
 }
 
 type Mic = ReturnType<typeof useDictatedField>['mic'];
 
 function WithMic({ mic, children }: { mic: Mic; children: ReactNode }) {
-  const { isListening, interim, problem, isCut, label, onMic } = mic;
+  const { isListening, interim, problem, note, label, onMic } = mic;
   return (
     <div className="speech">
       {children}
@@ -86,7 +96,7 @@ function WithMic({ mic, children }: { mic: Mic; children: ReactNode }) {
           </>
         )}
         {problem}
-        {isCut && CUT}
+        {note}
       </p>
     </div>
   );
@@ -94,12 +104,13 @@ function WithMic({ mic, children }: { mic: Mic; children: ReactNode }) {
 
 type SpeechInputProps = SpeechProps &
   Omit<ComponentProps<'input'>, keyof SpeechProps | 'onChange' | 'ref'> & {
-    /** A search box replaces what it holds. */
+    /** For a field that holds one thing, such as a search: new words take the place of the old. */
     replaces?: boolean;
   };
 
-export function SpeechInput({ value, onValue, speechLabel, maxLength, replaces, ...rest }: SpeechInputProps) {
-  const shared = { value, onValue, speechLabel, maxLength };
+export function SpeechInput(props: SpeechInputProps) {
+  const { value, onValue, speechLabel, maxLength, heardAs, replaces, ...rest } = props;
+  const shared = { value, onValue, speechLabel, maxLength, heardAs };
   const { attach, onFocus, hasMic, mic } = useDictatedField(shared, replaces ? 'replace' : 'insert');
   const input = (
     <input
@@ -107,7 +118,7 @@ export function SpeechInput({ value, onValue, speechLabel, maxLength, replaces, 
       {...rest}
       ref={attach}
       value={value}
-      maxLength={maxLength}
+      maxLength={maxLength ?? undefined}
       onFocus={onFocus}
       onChange={(event) => onValue(event.target.value)}
     />
@@ -118,9 +129,10 @@ export function SpeechInput({ value, onValue, speechLabel, maxLength, replaces, 
 type SpeechTextareaProps = SpeechProps &
   Omit<ComponentProps<'textarea'>, keyof SpeechProps | 'onChange' | 'ref'>;
 
-export function SpeechTextarea({ value, onValue, speechLabel, maxLength, ...rest }: SpeechTextareaProps) {
+export function SpeechTextarea(props: SpeechTextareaProps) {
+  const { value, onValue, speechLabel, maxLength, heardAs, ...rest } = props;
   const { attach, onFocus, hasMic, mic } = useDictatedField(
-    { value, onValue, speechLabel, maxLength },
+    { value, onValue, speechLabel, maxLength, heardAs },
     'lines',
   );
   const textarea = (
@@ -128,7 +140,7 @@ export function SpeechTextarea({ value, onValue, speechLabel, maxLength, ...rest
       {...rest}
       ref={attach}
       value={value}
-      maxLength={maxLength}
+      maxLength={maxLength ?? undefined}
       onFocus={onFocus}
       onChange={(event) => onValue(event.target.value)}
     />

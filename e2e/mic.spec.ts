@@ -138,6 +138,38 @@ test.describe('on a computer', () => {
     await expect(destination).toHaveValue(/^Rom a{196}$/);
   });
 
+  test('a booking email and an emergency number are filled by voice', async ({ page }) => {
+    await fakeSpeech(page);
+    const trip = await newTrip(page);
+
+    await page.goto(`/trips/${trip.id}/stops/${trip.stops[0]?.id}/edit`);
+    const number = page.getByRole('textbox', { name: 'Emergency number (optional)' });
+    await mic(page, 'emergency number').click();
+    await say(page, '1 1 2.');
+    await expect(number).toHaveValue('1 1 2');
+    await mic(page, 'emergency number').click();
+    await say(page, 'call the police');
+    await expect(page.getByText('That did not sound like a telephone number.')).toBeVisible();
+    await expect(number).toHaveValue('1 1 2');
+    await mic(page, 'emergency number').click();
+    await say(page, '911');
+    await expect(number).toHaveValue('911');
+    await checkScreen(page, 'Edit stop with mic');
+
+    await page.goto(`/trips/${trip.id}`);
+    await page.getByRole('link', { name: 'Add from a booking email' }).click();
+    const email = page.getByRole('textbox', { name: 'Text of the booking email' });
+    await mic(page, 'booking email').click();
+    await say(page, 'Hotel Sol, 13 April');
+    await expect(email).toHaveValue('Hotel Sol, 13 April');
+    await checkScreen(page, 'Booking email with mic');
+    // A paste that is too long is kept whole and reported, never cut short.
+    await email.fill('a'.repeat(15_001));
+    await page.getByRole('button', { name: 'Find bookings' }).click();
+    await expect(page.getByText('The email is too long.')).toBeVisible();
+    await expect(email).toHaveValue('a'.repeat(15_001));
+  });
+
   test('there is no mic on the passcode, nor without speech support', async ({ page, context }) => {
     await fakeSpeech(page);
     await context.clearCookies();

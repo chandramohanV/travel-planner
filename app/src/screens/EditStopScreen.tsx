@@ -3,6 +3,7 @@ import { SpeechInput, SpeechTextarea } from '../components/SpeechField';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { isGoogleMapsUrl, NOT_A_MAPS_LINK } from '../../../shared/mapsLink';
+import { spokenNumber } from '../../../shared/onTheRoad';
 import { MAX_EMERGENCY_NUMBER_LENGTH, type Stop, type Trip } from '../../../shared/trip';
 import { api } from '../api/endpoints';
 import { DeleteStopButton } from '../components/DeleteStopButton';
@@ -17,6 +18,11 @@ import { useScreenNavigate } from '../state/useScreenNavigate';
 import { useTrips } from '../state/trips';
 import { useMoveStop } from '../state/useMoveStop';
 import { useSave } from '../state/useSave';
+
+const SPOKEN_NUMBER = {
+  read: spokenNumber,
+  refusal: 'That did not sound like a telephone number. Nothing was changed.',
+};
 
 function MoveButtons({ trip, stop }: { trip: Trip; stop: Stop }) {
   const { moveStop, busy, error, announcement } = useMoveStop(trip);
@@ -193,13 +199,16 @@ export function EditStopScreen({ trip, stop }: { trip: Trip; stop: Stop }) {
         </Field>
         <Field label="Emergency number (optional)">
           {(props) => (
-            <input
+            <SpeechInput
               {...props}
               type="tel"
               placeholder="For example 112"
               maxLength={MAX_EMERGENCY_NUMBER_LENGTH}
               value={values.emergencyNumber}
-              onChange={(event) => set('emergencyNumber', event.target.value)}
+              speechLabel="emergency number"
+              heardAs={SPOKEN_NUMBER}
+              replaces
+              onValue={(value) => set('emergencyNumber', value)}
             />
           )}
         </Field>

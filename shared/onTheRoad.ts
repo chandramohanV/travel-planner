@@ -11,6 +11,15 @@ const MIN_DIGITS = 2;
 /** Two of these side by side are two numbers to choose from, not one to dial. */
 const SHORT_EMERGENCY = new Set(['000', '110', '112', '113', '115', '117', '118', '119', '911', '999']);
 
+/** A dictated telephone number without the punctuation of speech, or `null` when it is not a number. */
+export function spokenNumber(heard: string): string | null {
+  const number = heard
+    .trim()
+    .replace(/^plus\s*/i, '+')
+    .replace(/[.,!?]+$/, '');
+  return ONE_NUMBER.test(number) && /\d/.test(number) ? number : null;
+}
+
 /** "Tuesday 13 April" */
 export function formatLongWeekday(date: string): string {
   const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(
