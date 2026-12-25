@@ -32,12 +32,15 @@
   --control-height: 52px;
   --page-width: 640px;
   --gutter: 20px;
-  --picture-size: 72px;
+  --picture-width: 96px;
+  --picture-height: 72px;
+  --picture-padding: 4px;
 }
 
 /* Computers have room for a slightly larger picture in a list. */
 @media (min-width: 700px) {
   .row {
-    --picture-size: 80px;
+    --picture-width: 120px;
+    --picture-height: 88px;
   }
 }

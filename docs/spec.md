@@ -24,7 +24,7 @@ The owner uses it on a phone while travelling and on a phone or laptop while pla
 - Only the text is required. Everything else is optional.
 - Each instruction belongs to one moment: before you go, on arrival, during your stay, or before you leave. The default is on arrival.
 - It can have a detail line, a date and time, a Google Maps link and a "Must know" flag.
-- It can have photos and PDF files (phase 4). In a list a picture is shown as a small square beside the instruction, not as its file name, and tapping it opens the pictures full screen, where each can be saved. A PDF is shown by its name. Decided by the owner.
+- It can have photos and PDF files (phase 4). In a list a picture is shown small beside the instruction, whole and never cropped, not as its file name, and tapping it opens the pictures full screen, where each can be saved. A PDF is shown by its name. Decided by the owner.
 - Within a moment, instructions with a time come first, in time order. The rest keep the order they were added in.
 
 ### Google Maps links

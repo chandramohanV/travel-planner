@@ -6,8 +6,9 @@ export const MAX_TOTAL_ATTACHMENT_BYTES = 5 * 1024 * 1024 * 1024;
 /** So that one shared link cannot use up the storage. */
 export const MAX_GUEST_LINK_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 export const MAX_FILE_NAME_LENGTH = 200;
-/** The small square copy of a picture that lists show. */
-export const PREVIEW_SIDE = 240;
+/** The small copy of a picture that lists show: the whole picture, scaled to fit within these. */
+export const PREVIEW_MAX_WIDTH = 360;
+export const PREVIEW_MAX_HEIGHT = 264;
 export const PREVIEW_TYPE = 'image/jpeg';
 export const MAX_PREVIEW_BYTES = 100 * 1024;
 export const ATTACHMENT_TYPES = [
@@ -34,8 +35,10 @@ export function isPicture(contentType: string): boolean {
   return contentType.startsWith('image/');
 }
 
-/** The largest square in the middle of a picture of this size. */
-export function centredSquare(width: number, height: number): { x: number; y: number; side: number } {
-  const side = Math.min(width, height);
-  return { x: (width - side) / 2, y: (height - side) / 2, side };
+/** The size of the preview of a picture: its own proportions, never larger than it is. */
+export function previewSize(width: number, height: number): { width: number; height: number } {
+  const scale = Math.min(1, PREVIEW_MAX_WIDTH / width, PREVIEW_MAX_HEIGHT / height);
+  // A canvas needs at least one pixel, which a very long strip would otherwise round away.
+  const scaled = (length: number) => Math.max(1, Math.round(length * scale));
+  return { width: scaled(width), height: scaled(height) };
 }

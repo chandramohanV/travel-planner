@@ -1,4 +1,4 @@
-// The small square of a saved picture, which opens it. It loads once it is near the screen.
+// The small box of a saved picture, which opens it. It loads once it is near the screen.
 import type { ReactNode } from 'react';
 import type { Attachment } from '../../../shared/attachments';
 import { PREVIEW_TYPE } from '../../../shared/attachments';

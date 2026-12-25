@@ -768,7 +768,7 @@ input[type='checkbox'] {
   flex: none;
   display: flex;
   justify-content: center;
-  width: var(--picture-size);
+  width: var(--picture-width);
   color: var(--action-blue);
 }
 
@@ -816,9 +816,9 @@ input[type='checkbox'] {
   position: relative;
   flex: none;
   display: block;
-  width: var(--picture-size);
-  height: var(--picture-size);
-  padding: 0;
+  width: var(--picture-width);
+  height: var(--picture-height);
+  padding: var(--picture-padding);
   border: 1px solid var(--picture-border);
   border-radius: var(--radius-control);
   background: var(--white);
@@ -829,7 +829,7 @@ input[type='checkbox'] {
   height: 100%;
 }
 
-/* Covers the whole square, its border included. */
+/* Covers the whole box, its border included. */
 .picture__open {
   position: absolute;
   inset: -1px;
@@ -848,8 +848,8 @@ input[type='checkbox'] {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: calc(var(--radius-control) - 1px);
-  object-fit: cover;
+  /* The whole picture, centred: never cropped. */
+  object-fit: contain;
 }
 
 .picture__fallback {
@@ -864,16 +864,18 @@ input[type='checkbox'] {
 }
 
 .picture__more {
+  /* Hangs over the corner, so that it hides little of the picture. */
   position: absolute;
-  right: 5px;
-  bottom: 5px;
-  padding: 1px 8px;
+  right: -7px;
+  bottom: -7px;
+  padding: 0 7px;
+  border: 2px solid var(--white);
   border-radius: 999px;
   background: var(--ink);
   color: var(--white);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .row__picture {
