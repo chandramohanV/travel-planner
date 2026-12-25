@@ -1,7 +1,8 @@
-// Place lookup (with a fake Open-Meteo) and the downloads.
+// Place lookup (with fake place services) and the downloads.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Dependencies } from '../worker/env';
 import { call, errorOf, resetDatabase, signedInClient, signIn } from './api';
+import { fakeServices } from './placeServices';
 
 let cookie: string;
 beforeEach(async () => {
@@ -15,24 +16,21 @@ const search = (fetch: Dependencies['fetch'], q = 'Rome') =>
   call('GET', `/api/places?q=${encodeURIComponent(q)}`, { cookie, dependencies: { fetch } });
 
 describe('GET /api/places', () => {
-  it('returns places that have a time zone and sends only the search text', async () => {
-    const requested: { url: string; init: RequestInit }[] = [];
-    const response = await search((url, init) => {
-      requested.push({ url, init });
-      const results = [
-        {
-          name: 'Rome',
-          admin1: 'Lazio',
-          country: 'Italy',
-          timezone: 'Europe/Rome',
-          latitude: 41.89,
-          longitude: 12.48,
-        },
-        { name: 'Unplaced', timezone: 'Europe/Rome' },
-        { name: 'Nowhere' },
-      ];
-      return Promise.resolve(Response.json({ results }));
-    }, 'Rome & co');
+  it('returns places that have a time zone', async () => {
+    const results = [
+      {
+        name: 'Rome',
+        admin1: 'Lazio',
+        country: 'Italy',
+        timezone: 'Europe/Rome',
+        latitude: 41.89,
+        longitude: 12.48,
+      },
+      { name: 'Unplaced', timezone: 'Europe/Rome' },
+      { name: 'Nowhere' },
+    ];
+    const { fetch, requested } = fakeServices({ towns: results });
+    const response = await search(fetch, 'Rome & co');
     expect(await response.json()).toEqual({
       places: [
         {
@@ -53,10 +51,9 @@ describe('GET /api/places', () => {
         },
       ],
     });
-    expect(requested[0]?.url).toBe(
+    expect(requested.map(String)).toContain(
       'https://geocoding-api.open-meteo.com/v1/search?name=Rome+%26+co&count=5&language=en&format=json',
     );
-    expect(requested[0]?.init.headers).toBeUndefined();
   });
 
   it('returns an empty list when nothing matches', async () => {

@@ -20,7 +20,7 @@ let cookie: string;
 
 const dependencies = {
   now: () => clock,
-  fetch: () => Promise.resolve(Response.json({ results: [] })),
+  fetch: () => Promise.resolve(Response.json({ results: [], features: [] })),
 };
 const owner = (method: string, path: string, body?: unknown) =>
   call(method, path, { cookie, body, dependencies });

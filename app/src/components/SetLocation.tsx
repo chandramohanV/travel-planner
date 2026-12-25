@@ -6,19 +6,22 @@ import { api } from '../api/endpoints';
 import { usePlaces } from '../state/usePlaces';
 import { useTrips } from '../state/trips';
 import { useSave } from '../state/useSave';
+import { NoPlaceFound, PlaceCredit } from './PlaceNotes';
 import { SaveError } from './SaveError';
 
 function Matches({ trip, stop, onSaved }: { trip: Trip; stop: Stop; onSaved: () => void }) {
   const { replaceTrip } = useTrips();
-  const places = usePlaces(stop.name).filter((place) => place.latitude !== null);
+  const found = usePlaces(stop.name);
+  const places = (found ?? []).filter((place) => place.latitude !== null);
   const { busy, error, save } = useSave();
   return (
     <>
-      {places.length === 0 && (
+      {found === null && (
         <p className="quiet" role="status">
           Looking for {stop.name}. If nothing appears, check the name of the stop.
         </p>
       )}
+      <NoPlaceFound isShown={found !== null && places.length === 0} />
       <ul className="list matches" aria-label={`Places called ${stop.name}`}>
         {places.map(({ name, region, country, latitude, longitude }) => (
           <li key={`${latitude},${longitude}`}>
@@ -42,6 +45,7 @@ function Matches({ trip, stop, onSaved }: { trip: Trip; stop: Stop; onSaved: () 
           </li>
         ))}
       </ul>
+      {places.length > 0 && <PlaceCredit />}
       <SaveError error={error} />
     </>
   );

@@ -71,7 +71,11 @@ export function TripMap({ trip }: { trip: Trip }) {
       {route && (
         <a className="text-link trip-map__route" href={route.url} target="_blank" rel="noopener noreferrer">
           <Icon name="pin" size={20} />
-          <span>Open in Google Maps</span>
+          <span>
+            {route.searchedName === null
+              ? 'Open in Google Maps'
+              : `Search for "${route.searchedName}" in Google Maps`}
+          </span>
         </a>
       )}
       {route && route.leftOut > 0 && (

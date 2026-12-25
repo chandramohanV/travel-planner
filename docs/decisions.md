@@ -32,7 +32,7 @@ The owner asked for all phases to be built without stopping, with questions at t
 | The owner signs in with one long passcode, kept as a Cloudflare secret | A code by email needs a mail domain, which is not set up. Changing the passcode signs out every device. |
 | The app is called "Travel planner" | Until there is a name |
 | Each phase is one pull request, merged and put live before the next one starts | Asked for by the owner |
-| Place names are looked up at Open-Meteo, to find the time zone | Free and without a key. Only the typed place name is sent, by the server. |
+| Places are looked up at Photon (OpenStreetMap) and Open-Meteo, which also gives the time zone | Open-Meteo knows towns only, not holiday parks or hotels. Both are free and without a key. The server sends only the typed text and the coordinates found. The app credits OpenStreetMap under the matches. |
 | A guest who can edit cannot change the trip's name or start date, or delete stops or transport. They delete only instructions added through their own link. | The spec says guests add and change; removing the owner's things was not asked for |
 | A guest's address becomes `/g/<key>`, made from a hash of the token | The token leaves the address bar and a reload still works |
 | Offline, a guest stops seeing the saved copy once the closing time has passed on the device. It is deleted only when the server says the link is closed. | A wrong clock must not destroy the copy |
