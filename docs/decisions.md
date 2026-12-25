@@ -43,6 +43,8 @@ The owner asked for all phases to be built without stopping, with questions at t
 The microphone uses the browser's own speech recognition. The browser's maker (Google for Chrome) may process the audio on its servers; this app never receives or stores audio.
 | The map uses OpenStreetMap, not a Google map | No key, no billing account and no cost. "Open in Google Maps" is one tap away. |
 | Photos and files are kept in private Cloudflare R2 storage: 10 MB a file, 10 files an instruction, 5 GB in all, 100 MB for each guest link | Stays inside the free 10 GB |
+| A picture on an instruction is shown as a small square beside it, not as its file name, and opens full screen (design "A. Beside the item") | Chosen by the owner: a camera's file name says nothing |
+| The browser makes a small copy of each picture when it is uploaded; older pictures and those it cannot read have none and are loaded themselves | A list must not download 10 MB photos, and the Worker does not resize pictures on the free plan |
 | Reminders are web push notifications, for the owner only | No extra service. On an iPhone the app has to be on the home screen. |
 | Phase 5 is import from a pasted booking email, not AI suggestions | It saves typing on every booking. The email is read by an AI model at Cloudflare, after card and passport numbers are removed, and is not kept. |
 | At most 20 imports a day | Even 20 of the longest emails stay inside Cloudflare's free daily allowance, so the running cost is nil |

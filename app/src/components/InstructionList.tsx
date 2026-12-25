@@ -1,11 +1,14 @@
 // The instructions of one stop, grouped by the moment they are needed.
 import { Link } from 'react-router';
 import { useTrips } from '../state/trips';
+import { isPicture, type Attachment } from '../../../shared/attachments';
 import { formatDateTime } from '../../../shared/format';
 import type { Instruction } from '../../../shared/trip';
 import { groupByMoment } from '../../../shared/tripView';
-import { AttachmentLink } from './Attachments';
+import { AttachmentLink } from './AttachmentLink';
+import { NEEDS_CONNECTION } from './fileWords';
 import { Icon } from './Icon';
+import { InstructionPictures } from './InstructionPictures';
 import { MOMENT_LABELS } from './labels';
 import { MapButton } from './MapButton';
 import { TypedText } from './TypedText';
@@ -13,10 +16,15 @@ import { TypedText } from './TypedText';
 type RowProps = { instruction: Instruction; tripId: string; editPath: string };
 
 function InstructionRow({ instruction, tripId, editPath }: RowProps) {
-  const { access, setDone } = useTrips();
+  const { access, setDone, isOffline } = useTrips();
   const { id, text, detail, at, mustKnow, mapUrl, done, addedBy, isMine } = instruction;
-  const attachments = instruction.attachments ?? [];
   const hasReminder = (instruction.reminder?.kind ?? 'none') !== 'none';
+  const attachments: Attachment[] = instruction.attachments ?? [];
+  const [firstPicture, ...morePictures] = attachments.filter(({ contentType }) => isPicture(contentType));
+  const documents = attachments.filter(({ contentType }) => !isPicture(contentType));
+  // The picture takes the right edge, so the map link moves under the text.
+  const map = <MapButton url={mapUrl} place={text} />;
+  const hasExtras = hasReminder || documents.length > 0 || (firstPicture && (mapUrl || isOffline));
   const author = addedBy && `Added by ${isMine ? 'you' : addedBy}`;
   const hasNotes = mustKnow || at || detail || author;
   const canEdit = access !== 'view';
@@ -37,7 +45,7 @@ function InstructionRow({ instruction, tripId, editPath }: RowProps) {
     </>
   );
   return (
-    <li className={done ? 'row row--done' : 'row'}>
+    <li className={['row', done && 'row--done', firstPicture && 'row--pictured'].filter(Boolean).join(' ')}>
       {canEdit && (
         <label className="row__tick">
           <input
@@ -59,21 +67,27 @@ function InstructionRow({ instruction, tripId, editPath }: RowProps) {
             {content}
           </div>
         )}
-        {(attachments.length > 0 || hasReminder) && (
+        {hasExtras && (
           <div className="row__extras">
+            {firstPicture && map}
             {hasReminder && (
               <span className="row__chip">
                 <Icon name="clock" size={16} />
                 <span>Reminder set</span>
               </span>
             )}
-            {attachments.map((attachment) => (
+            {documents.map((attachment) => (
               <AttachmentLink key={attachment.id} tripId={tripId} attachment={attachment} />
             ))}
+            {firstPicture && isOffline && <span className="row__chip">{NEEDS_CONNECTION}</span>}
           </div>
         )}
       </div>
-      <MapButton url={mapUrl} place={text} />
+      {firstPicture ? (
+        <InstructionPictures tripId={tripId} pictures={[firstPicture, ...morePictures]} title={text} />
+      ) : (
+        map
+      )}
     </li>
   );
 }

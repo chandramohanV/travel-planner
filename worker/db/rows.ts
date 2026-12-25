@@ -53,7 +53,8 @@ export type InstructionRow = Omit<
   remindKind: ReminderKind;
   remindAt: string | null;
 };
-export type AttachmentRow = Omit<Attachment, 'isMine'> & {
+export type AttachmentRow = Omit<Attachment, 'isMine' | 'hasPreview'> & {
+  hasPreview: number;
   instructionId: string;
   addedByLinkId: string | null;
 };
@@ -84,12 +85,12 @@ type TripRows = {
 
 /** `viewerLinkId` is set for a guest: it marks what their link added and leaves out reminders. */
 function toAttachment(
-  { id, name, contentType, size, addedByLinkId }: AttachmentRow,
+  { id, name, contentType, size, hasPreview, addedByLinkId }: AttachmentRow,
   viewerLinkId: string | undefined,
 ): Attachment {
   // The link id itself stays on the server.
   const isMine = viewerLinkId !== undefined && { isMine: addedByLinkId === viewerLinkId };
-  return { id, name, contentType, size, ...isMine };
+  return { id, name, contentType, size, hasPreview: hasPreview === 1, ...isMine };
 }
 
 function toInstruction(

@@ -55,6 +55,7 @@ async function queryTrips(db: D1Database, tripId?: string, viewerLinkId?: string
     ),
     select(
       `a.id, a.instruction_id AS "instructionId", a.name, a.content_type AS "contentType", a.size,
+         a.preview_key IS NOT NULL AS "hasPreview",
          a.added_by_link_id AS "addedByLinkId"
        FROM attachments a JOIN instructions i ON i.id = a.instruction_id JOIN stops s ON s.id = i.stop_id`,
       's.trip_id',

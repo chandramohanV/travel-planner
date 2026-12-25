@@ -72,7 +72,7 @@ Later parts stay out of the app until their phase.
 Built differently from the drawings in phase 4:
 
 - "Search all trips" is on the Trips screen as well as "Search this trip" on a trip.
-- An instruction shows the names of its files, so that each opens with one tap, instead of "File attached".
+- An instruction shows the names of its PDFs, so that each opens with one tap, instead of "File attached". Its pictures are shown as a small square (see "Pictures").
 - The map shows the stops only, so a one-stop trip has one marker. It has zoom buttons, and names are in the route below rather than on the map.
 - "Copy trip", "Saved lists" and a stop's lists are screens that were not drawn.
 
@@ -87,6 +87,15 @@ Built differently from the drawings in phase 5 ("Found in your booking email" in
 - The card is not on the trip page: "Add from a booking email" (below the route, or below the instructions of a one-stop trip) opens its own screen to paste the text.
 - "Found in your booking email" is one heading above the cards, as an email can give up to 5 of them.
 - A card also shows the detail, and where needed "Which stop?", a date and time field, a warning about the date or about transport already there.
+
+### Pictures
+
+The owner chose "A. Beside the item" from three drawings.
+
+- **In a list:** one square at the right edge of the instruction, 72 px on phones and 80 px on computers, the picture cut to fill it, with a 1 px border and the control radius. It shows the first picture, with "+3" when there are three more, and opens them all. No file name. The "Map" link then moves under the text, beside the PDFs and "Reminder set".
+- **Opened:** full screen on a dark ground: the instruction as title, "1 of 4", close, the whole picture, previous and next (not with one picture) and "Save".
+- **Editing:** 72 px squares named "Picture 1", "Picture 2", with "Saved" or "Added when you save" (dashed blue outline), and an icon button to remove each. PDFs have a paperclip in the same column and keep their name, which opens them.
+- A picture that cannot be shown, or any picture without a connection, is a plain tile with a picture icon and "Photo".
 
 Not drawn yet: sign-in, export, editing a stop or transport, deleting, empty lists, errors, and the laptop layout. Phase 1 needs them. Follow the same components.
 

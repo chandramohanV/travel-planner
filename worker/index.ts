@@ -32,10 +32,15 @@ const limitJsonBody = bodyLimit({
   onError: () => errorResponse(new ApiError('invalid', 'That is too much text to save at once.')),
 });
 
-/** Uploads count their own bytes against the larger file limit. */
-const UPLOAD_PATH = /^\/api\/trips\/[^/]+\/instructions\/[^/]+\/attachments$/;
+/** Uploads of files and previews count their own bytes against their own limits. */
+const UPLOADS = [
+  { method: 'POST', path: /^\/api\/trips\/[^/]+\/instructions\/[^/]+\/attachments$/ },
+  { method: 'PUT', path: /^\/api\/trips\/[^/]+\/attachments\/[^/]+\/preview$/ },
+];
 const limitBody = createMiddleware<AppEnv>(async (c, next) =>
-  c.req.method === 'POST' && UPLOAD_PATH.test(c.req.path) ? next() : limitJsonBody(c, next),
+  UPLOADS.some(({ method, path }) => c.req.method === method && path.test(c.req.path))
+    ? next()
+    : limitJsonBody(c, next),
 );
 
 export function createApp(dependencies: Dependencies) {

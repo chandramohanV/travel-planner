@@ -16,7 +16,9 @@ const FORMATS = {
   json: {
     file: 'travel-plan.json',
     type: 'application/json; charset=utf-8',
-    render: (trips: Trip[], lists: InstructionList[]) => JSON.stringify({ trips, lists }, null, 2),
+    // `hasPreview` is about how the app shows a picture, so it is left out of the travel plan.
+    render: (trips: Trip[], lists: InstructionList[]) =>
+      JSON.stringify({ trips, lists }, (key, value) => (key === 'hasPreview' ? undefined : value), 2),
   },
 };
 

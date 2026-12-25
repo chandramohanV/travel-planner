@@ -1,20 +1,20 @@
-// The files of an instruction: opening, adding, and deleting them.
-import { useEffect, useRef, useState } from 'react';
+// The photos and files of an instruction while it is edited: choosing, opening and deleting them.
+import { useRef, useState } from 'react';
 import {
   ATTACHMENT_TYPES,
+  isPicture,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_INSTRUCTION,
   type Attachment,
 } from '../../../shared/attachments';
 import type { Trip } from '../../../shared/trip';
-import { download, type ApiError } from '../api/client';
-import { api, attachmentPath } from '../api/endpoints';
+import { api } from '../api/endpoints';
 import { useTrips } from '../state/trips';
+import { ChosenRow, isChosenPicture, SavedRow } from './AttachmentRows';
 import { DeleteButton } from './DeleteButton';
+import { NEEDS_CONNECTION } from './fileWords';
 import { Icon } from './Icon';
-import { SaveError } from './SaveError';
-
-const NEEDS_CONNECTION = 'Files need a connection.';
+import { PictureViewer } from './PictureViewer';
 const BYTES_PER_MB = 1024 * 1024;
 
 export type Upload = { name: string; share: number };
@@ -31,69 +31,10 @@ function refusal(file: File): string | null {
   return null;
 }
 
-/** A guest's file is fetched on the first tap and opened with the second, which no popup blocker stops. */
-function GuestFile({ tripId, attachment }: { tripId: string; attachment: Attachment }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
-
-  async function fetchFile() {
-    setBusy(true);
-    setError(null);
-    const result = await download(attachmentPath(tripId, attachment.id));
-    setBusy(false);
-    if (!result.ok) return setError(result.error);
-    setUrl(URL.createObjectURL(new Blob([result.data], { type: attachment.contentType })));
-  }
-
-  if (url) {
-    return (
-      <span className="file__ready">
-        <a className="file__open" href={url} target="_blank" rel="noopener">
-          <Icon name="paperclip" size={16} />
-          <span>Open {attachment.name}</span>
-        </a>
-        <a className="file__open" href={url} download={attachment.name}>
-          Save<span className="visually-hidden"> {attachment.name}</span>
-        </a>
-      </span>
-    );
-  }
-  return (
-    <>
-      <button type="button" className="file__open" disabled={busy} onClick={() => void fetchFile()}>
-        <Icon name="paperclip" size={16} />
-        <span>{busy ? `Getting ${attachment.name}` : attachment.name}</span>
-      </button>
-      <SaveError error={error} />
-    </>
-  );
-}
-
-export function AttachmentLink({ tripId, attachment }: { tripId: string; attachment: Attachment }) {
-  const { access, isOffline } = useTrips();
-  if (isOffline) {
-    return (
-      <span className="file__open file__open--offline">
-        <Icon name="paperclip" size={16} />
-        <span>
-          {attachment.name}. {NEEDS_CONNECTION}
-        </span>
-      </span>
-    );
-  }
-  if (access !== 'owner') return <GuestFile tripId={tripId} attachment={attachment} />;
-  return (
-    <a className="file__open" href={attachmentPath(tripId, attachment.id)} target="_blank" rel="noopener">
-      <Icon name="paperclip" size={16} />
-      <span>{attachment.name}</span>
-    </a>
-  );
-}
-
 type AttachmentsProps = {
   tripId: string;
+  /** The text of the instruction, above its pictures when one is opened. */
+  title: string;
   saved: readonly Attachment[];
   /** Chosen, but not sent until the instruction is saved. */
   chosen: File[];
@@ -102,10 +43,14 @@ type AttachmentsProps = {
   sending: Upload | null;
 };
 
-export function Attachments({ tripId, saved, chosen, onChoose, onDeleted, sending }: AttachmentsProps) {
+export function Attachments(props: AttachmentsProps) {
+  const { tripId, title, saved, chosen, onChoose, onDeleted, sending } = props;
   const { access, isOffline } = useTrips();
   const input = useRef<HTMLInputElement>(null);
   const [problems, setProblems] = useState<string[]>([]);
+  const [openedAt, setOpenedAt] = useState<number | null>(null);
+  const savedPictures = saved.filter(({ contentType }) => isPicture(contentType));
+  const chosenPictures = chosen.filter(isChosenPicture);
 
   function choose(files: File[]) {
     const accepted = files.filter((file) => !refusal(file));
@@ -120,40 +65,56 @@ export function Attachments({ tripId, saved, chosen, onChoose, onDeleted, sendin
 
   return (
     <section className="group" aria-label="Photos and files">
+      <h2 className="section-heading">Photos and files</h2>
       {(saved.length > 0 || chosen.length > 0) && (
         <ul className="list">
-          {saved.map((attachment) => (
-            <li key={attachment.id} className="file">
-              <AttachmentLink tripId={tripId} attachment={attachment} />
-              {!isOffline && (access === 'owner' || attachment.isMine) && (
-                <DeleteButton
-                  label="Delete file"
-                  accessibleName={`Delete ${attachment.name}`}
-                  title="Delete this file?"
-                  message={attachment.name}
-                  remove={() => api.deleteAttachment(tripId, attachment.id)}
-                  onRemoved={onDeleted}
-                />
-              )}
-            </li>
-          ))}
-          {chosen.map((file, index) => (
-            <li key={`${file.name}-${index}`} className="file">
-              <span>
-                <span className="row__title">{file.name}</span>
-                <span className="row__note">Added when you save</span>
-              </span>
-              <button
-                type="button"
-                className="icon-button quiet"
-                aria-label={`Do not add ${file.name}`}
-                onClick={() => onChoose(chosen.filter((other) => other !== file))}
+          {saved.map((attachment) => {
+            const position = savedPictures.indexOf(attachment);
+            const pictureNumber = position < 0 ? null : position + 1;
+            const name = pictureNumber === null ? attachment.name : `Picture ${pictureNumber}`;
+            return (
+              <SavedRow
+                key={attachment.id}
+                tripId={tripId}
+                attachment={attachment}
+                pictureNumber={pictureNumber}
+                onOpen={() => setOpenedAt(position)}
               >
-                <Icon name="close" size={18} />
-              </button>
-            </li>
-          ))}
+                {!isOffline && (access === 'owner' || attachment.isMine) && (
+                  <DeleteButton
+                    label="Delete file"
+                    icon="close"
+                    accessibleName={`Delete ${name}`}
+                    title="Delete this file?"
+                    message={attachment.name}
+                    remove={() => api.deleteAttachment(tripId, attachment.id)}
+                    onRemoved={onDeleted}
+                  />
+                )}
+              </SavedRow>
+            );
+          })}
+          {chosen.map((file, index) => {
+            const position = chosenPictures.indexOf(file);
+            return (
+              <ChosenRow
+                key={`${file.name}-${index}`}
+                file={file}
+                pictureNumber={position < 0 ? null : savedPictures.length + position + 1}
+                onRemove={() => onChoose(chosen.filter((other) => other !== file))}
+              />
+            );
+          })}
         </ul>
+      )}
+      {openedAt !== null && savedPictures.length > 0 && (
+        <PictureViewer
+          tripId={tripId}
+          pictures={savedPictures}
+          title={title}
+          startAt={openedAt}
+          onClose={() => setOpenedAt(null)}
+        />
       )}
       <button
         type="button"

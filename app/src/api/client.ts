@@ -105,6 +105,22 @@ export function upload<T>(path: string, file: Blob, onProgress: (share: number) 
   });
 }
 
+/** Sends a small picture as the body. Given up on after a while, as nothing depends on it. */
+export async function putPicture<T>(path: string, picture: Blob): Promise<Result<T>> {
+  try {
+    const response = await fetch(path, {
+      method: 'PUT',
+      headers: { ...headersFor(undefined), 'Content-Type': picture.type },
+      credentials: guestToken ? 'omit' : 'same-origin',
+      body: picture,
+      signal: AbortSignal.timeout(PATIENCE_MS),
+    });
+    return outcome<T>(response.status, await response.text());
+  } catch {
+    return { ok: false, error: UNREACHABLE };
+  }
+}
+
 /** A file behind a guest link: a plain link cannot carry the token, so it is fetched first. */
 export async function download(path: string): Promise<Result<Blob>> {
   try {

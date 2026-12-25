@@ -14,7 +14,7 @@ import type {
   TripChanges,
   TripCopy,
 } from '../../../shared/trip';
-import { request } from './client';
+import { putPicture, request } from './client';
 
 const listPath = (listId: string) => `/api/lists/${encodeURIComponent(listId)}`;
 
@@ -28,6 +28,8 @@ const transportPath = (tripId: string, fromStopId: string, toStopId: string) =>
 
 export const attachmentPath = (tripId: string, attachmentId: string) =>
   `${tripPath(tripId)}/attachments/${encodeURIComponent(attachmentId)}`;
+export const previewPath = (tripId: string, attachmentId: string) =>
+  `${attachmentPath(tripId, attachmentId)}/preview`;
 export const uploadPath = (tripId: string, instructionId: string, name: string) =>
   `${instructionPath(tripId, instructionId)}/attachments?name=${encodeURIComponent(name)}`;
 
@@ -79,6 +81,8 @@ export const api = {
     request<Trip>('POST', `${stopPath(tripId, stopId)}/lists/${encodeURIComponent(listId)}`),
   deleteAttachment: (tripId: string, attachmentId: string) =>
     request<Trip>('DELETE', attachmentPath(tripId, attachmentId)),
+  savePreview: (tripId: string, attachmentId: string, preview: Blob) =>
+    putPicture<Trip>(previewPath(tripId, attachmentId), preview),
   setReminder: (tripId: string, instructionId: string, reminder: Reminder) =>
     request<Trip>('PUT', `${instructionPath(tripId, instructionId)}/reminder`, reminder),
   reminderConfig: () => request<ReminderConfig>('GET', '/api/reminders/config'),
